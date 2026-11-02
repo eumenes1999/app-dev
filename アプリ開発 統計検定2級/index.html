@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>統計検定2級ドリル</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">統計検定<b>2級</b>ドリル</div>
+    <div class="top-meta" id="topMeta"></div>
+  </header>
+
+  <main>
+    <!-- ホーム -->
+    <section class="view active" id="view-home">
+      <div class="card hero">
+        <div class="hero-row">
+          <div>
+            <div class="label">試験日まで</div>
+            <div class="big" id="countdown">--</div>
+          </div>
+          <label class="date-input">
+            <span class="label">試験日</span>
+            <input type="date" id="examDate">
+          </label>
+        </div>
+        <div class="kpis">
+          <div><span class="label">今日の解答</span><b id="kToday">0</b></div>
+          <div><span class="label">連続学習</span><b id="kStreak">0日</b></div>
+          <div><span class="label">総正答率</span><b id="kRate">--</b></div>
+          <div><span class="label">復習待ち</span><b id="kWrong">0</b></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>分野別の正答率</h2>
+        <p class="note">合格ラインは60点。正答率の低い分野から上に並ぶ。</p>
+        <div id="catBars"></div>
+      </div>
+
+      <div class="card">
+        <h2>すぐ始める</h2>
+        <div class="quick">
+          <button class="btn primary" data-quick="weak">苦手分野から10問</button>
+          <button class="btn" data-quick="review">間違えた問題を復習</button>
+          <button class="btn" data-quick="drill">計算ドリル10問</button>
+          <button class="btn" data-quick="mock">模擬試験(35問・90分)</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>模擬試験の履歴</h2>
+        <div id="mockHistory" class="note">まだ受けていない。</div>
+      </div>
+    </section>
+
+    <!-- 演習 -->
+    <section class="view" id="view-practice">
+      <div id="practiceSetup" class="card">
+        <h2>演習の設定</h2>
+        <div class="label">分野(複数選択可)</div>
+        <div class="chips" id="catChips"></div>
+        <div class="label">出題数</div>
+        <div class="seg" id="countSeg">
+          <button data-v="10" class="on">10問</button><button data-v="20">20問</button><button data-v="30">30問</button>
+        </div>
+        <div class="label">問題の種類</div>
+        <div class="seg" id="typeSeg">
+          <button data-v="mix" class="on">知識+計算</button><button data-v="bank">知識問題のみ</button><button data-v="drill">計算ドリルのみ</button>
+        </div>
+        <button class="btn primary wide" id="startPractice">はじめる</button>
+      </div>
+      <div id="quizArea" hidden></div>
+    </section>
+
+    <!-- 模擬試験 -->
+    <section class="view" id="view-mock">
+      <div id="mockIntro" class="card">
+        <h2>模擬試験</h2>
+        <p>本番のCBT方式に合わせ、<b>35問・90分</b>。解答中は正誤を出さず、終わってからまとめて採点する。</p>
+        <ul class="plain">
+          <li>知識問題と計算問題(数値は毎回変わる)を全分野から出題</li>
+          <li>100点満点換算、<b>60点以上</b>を合格ラインの目安とする</li>
+          <li>途中で他のタブに移っても時間は進む</li>
+        </ul>
+        <button class="btn primary wide" id="startMock">開始する</button>
+      </div>
+      <div id="mockArea" hidden></div>
+    </section>
+
+    <!-- 分布表 -->
+    <section class="view" id="view-tables">
+      <div class="card">
+        <h2>分布表電卓</h2>
+        <p class="note">本番で配られる数表の代わりに。上側確率 ⇄ パーセント点を相互に計算する。</p>
+        <div class="seg" id="distSeg">
+          <button data-v="norm" class="on">標準正規</button><button data-v="t">t</button><button data-v="chi">χ²</button><button data-v="f">F</button>
+        </div>
+        <div class="form-grid">
+          <label id="df1Wrap" hidden><span class="label" id="df1Label">自由度</span><input type="number" id="df1" value="10" min="1"></label>
+          <label id="df2Wrap" hidden><span class="label">自由度2</span><input type="number" id="df2" value="10" min="1"></label>
+        </div>
+        <div class="calc-row">
+          <label><span class="label">値 x</span><input type="number" id="xVal" value="1.96" step="any"></label>
+          <div class="arrow">→</div>
+          <div><span class="label">上側確率 P(X ≥ x)</span><div class="out" id="pOut">--</div></div>
+        </div>
+        <div class="calc-row">
+          <label><span class="label">上側確率 α</span><input type="number" id="aVal" value="0.025" step="any" min="0" max="1"></label>
+          <div class="arrow">→</div>
+          <div><span class="label">上側α点</span><div class="out" id="xOut">--</div></div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>よく使うパーセント点</h2>
+        <div id="quickTable"></div>
+      </div>
+    </section>
+
+    <!-- 公式集 -->
+    <section class="view" id="view-formulas">
+      <div id="formulaList"></div>
+    </section>
+  </main>
+
+  <nav class="tabs">
+    <button data-view="home" class="on"><span class="ic">◎</span>ホーム</button>
+    <button data-view="practice"><span class="ic">✎</span>演習</button>
+    <button data-view="mock"><span class="ic">⏱</span>模試</button>
+    <button data-view="tables"><span class="ic">∫</span>分布表</button>
+    <button data-view="formulas"><span class="ic">Σ</span>公式</button>
+  </nav>
+
+  <script src="questions.js"></script>
+  <script src="stat.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
