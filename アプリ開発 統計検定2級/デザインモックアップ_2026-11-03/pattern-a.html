@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>パターンA 集中ノート型</title>
+<style>
+/* パターンA: 集中ノート型
+   参考: 秒トレ(社労士)のホーム — 白地+深緑1色、数字を大きく、5段階を色の横棒で
+   禁止: グラデーション、イラスト、メダル・バッジ類、影の重ね掛け、3色以上の強調色 */
+:root {
+  --bg: #f3f5f4; --card: #ffffff; --ink: #18211e; --muted: #5d6763; --line: #e2e7e5;
+  --theme: #0e7a5f; --theme-soft: #e3f3ee; --ng: #c0392b; --ng-soft: #fbe9e7; --warn: #a66a00; --blue: #2b62b0;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #d9dfdc; font-family: -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; color: var(--ink); padding: 24px 16px 40px; }
+.title { max-width: 1240px; margin: 0 auto 18px; }
+.title h1 { font-size: 1.25rem; } .title p { color: var(--muted); font-size: .9rem; margin-top: 4px; }
+.screens { display: flex; gap: 28px; justify-content: center; flex-wrap: wrap; }
+.phone { width: 375px; height: 780px; background: var(--bg); border-radius: 36px; overflow: hidden; position: relative; box-shadow: 0 0 0 10px #111, 0 20px 50px rgba(0,0,0,.25); display: flex; flex-direction: column; }
+.cap { text-align: center; font-size: .85rem; color: var(--muted); margin-top: 18px; }
+.status { height: 44px; display: flex; justify-content: space-between; align-items: center; padding: 0 26px; font-size: .8rem; font-weight: 600; flex: none; }
+.scroll { flex: 1; overflow: hidden; padding: 4px 16px 16px; }
+.top { display: flex; justify-content: space-between; align-items: center; margin: 6px 0 14px; }
+.logo { font-weight: 800; font-size: 1.05rem; } .logo b { color: var(--theme); }
+.pill { background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; font-size: .8rem; color: var(--muted); }
+.card { background: var(--card); border-radius: 16px; padding: 16px; margin-bottom: 12px; border: 1px solid var(--line); }
+.row { display: flex; justify-content: space-between; align-items: center; }
+.h { font-size: .95rem; font-weight: 700; display: flex; gap: 6px; align-items: center; }
+.badge { background: var(--theme-soft); color: var(--theme); font-weight: 700; font-size: .78rem; border-radius: 8px; padding: 3px 8px; }
+.big { font-size: 2.4rem; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; margin: 8px 0 10px; }
+.big small { font-size: 1rem; color: var(--muted); font-weight: 600; }
+.track { height: 14px; background: #edf1ef; border-radius: 7px; overflow: hidden; }
+.track i { display: block; height: 100%; background: var(--theme); border-radius: 7px; }
+.lv { display: grid; grid-template-columns: 5.6em 1fr 2.2em; gap: 10px; align-items: center; font-size: .86rem; padding: 5px 0; }
+.lv .b { height: 10px; background: #edf1ef; border-radius: 5px; overflow: hidden; } .lv .b i { display: block; height: 100%; border-radius: 5px; }
+.lv .n { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+.btn { display: flex; justify-content: center; align-items: center; min-height: 50px; border-radius: 14px; font-weight: 700; font-size: .95rem; border: 1px solid var(--line); background: var(--card); }
+.btn.primary { background: var(--theme); color: #fff; border-color: var(--theme); }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.tabs { height: 64px; background: var(--card); border-top: 1px solid var(--line); display: flex; flex: none; }
+.tabs span { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: .7rem; color: var(--muted); gap: 2px; }
+.tabs span.on { color: var(--theme); font-weight: 700; } .tabs span b { font-size: 1.1rem; }
+/* 問題 */
+.qbar { display: flex; align-items: center; gap: 10px; margin: 4px 0 12px; font-size: .8rem; color: var(--muted); }
+.qbar .track { flex: 1; height: 6px; }
+.tag { font-size: .75rem; font-weight: 700; color: var(--theme); background: var(--theme-soft); border-radius: 6px; padding: 2px 8px; }
+.q { font-size: 1rem; font-weight: 600; line-height: 1.65; margin: 10px 0 14px; }
+.ch { display: flex; gap: 10px; align-items: center; min-height: 50px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); padding: 0 14px; margin-bottom: 8px; font-size: .95rem; }
+.ch .no { color: var(--muted); font-weight: 700; width: 1em; } .ch .m { margin-left: auto; font-size: .8rem; font-weight: 700; }
+.ch.ok { border-color: var(--theme); background: var(--theme-soft); } .ch.ok .m { color: var(--theme); }
+.ch.ng { border-color: var(--ng); background: var(--ng-soft); } .ch.ng .m { color: var(--ng); }
+.sec { padding: 12px 0; border-top: 1px solid var(--line); }
+.sec h3 { font-size: .75rem; letter-spacing: .08em; color: var(--muted); margin-bottom: 6px; }
+.sec p { font-size: .88rem; line-height: 1.7; }
+.ans-ng { color: var(--ng); font-weight: 700; }
+.note-line { display: flex; gap: 8px; align-items: center; font-size: .88rem; padding: 6px 0; } .note-line::before { content: "▸"; color: var(--muted); }
+.result { flex: none; background: var(--ng-soft); border-top: 2px solid var(--ng); padding: 12px 16px; display: flex; align-items: center; gap: 12px; }
+.result b { color: var(--ng); font-size: 1.1rem; white-space: nowrap; } .result .btn { flex: 1; }
+/* 復習リスト */
+.item { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.item:last-child { border-bottom: 0; }
+.item .t { font-size: .9rem; font-weight: 600; margin: 4px 0; }
+.dots { display: flex; gap: 4px; align-items: center; font-size: .75rem; color: var(--muted); }
+.dots i { width: 22px; height: 6px; border-radius: 3px; background: #e5eae8; } .dots i.on { background: var(--theme); }
+.due { font-size: .8rem; color: var(--muted); } .due.today { color: var(--ng); font-weight: 700; }
+.steps { display: flex; justify-content: space-between; align-items: center; font-size: .78rem; color: var(--muted); margin-top: 8px; }
+.steps span { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.steps span b { width: 30px; height: 30px; border-radius: 50%; background: var(--theme-soft); color: var(--theme); display: grid; place-items: center; font-size: .8rem; }
+.steps em { flex: 1; height: 2px; background: var(--line); margin: 0 4px 18px; }
+</style>
+</head>
+<body>
+<div class="title"><h1>パターンA 集中ノート型</h1><p>白地+深緑の1色。数字を大きく、余白を広く。「今日やる量」と「定着の段階」が一目で分かることを優先する。参考: 秒トレ(社労士)</p></div>
+<div class="screens">
+  <div>
+    <div class="phone">
+      <div class="status"><span>9:41</span><span>●●● ▮</span></div>
+      <div class="scroll">
+        <div class="top"><span class="logo">統計検定<b>2級</b></span><span class="pill">試験まで 78日</span></div>
+        <div class="card">
+          <div class="row"><span class="h">⚑ 今日の目標</span><span class="badge">あと13問で達成</span></div>
+          <div class="big">3<small> / 16問</small></div>
+          <div class="track"><i style="width:19%"></i></div>
+        </div>
+        <div class="card">
+          <div class="row" style="margin-bottom:6px"><span class="h">▮ 学習状況</span><span class="due">定着率 25%</span></div>
+          <div class="lv"><span>◎ 完璧</span><div class="b"><i style="width:4%;background:var(--blue)"></i></div><span class="n">4</span></div>
+          <div class="lv"><span>○ 覚えた</span><div class="b"><i style="width:21%;background:var(--theme)"></i></div><span class="n">21</span></div>
+          <div class="lv"><span>△ 不安あり</span><div class="b"><i style="width:9%;background:#d99a00"></i></div><span class="n">9</span></div>
+          <div class="lv"><span>✗ 要復習</span><div class="b"><i style="width:5%;background:var(--ng)"></i></div><span class="n">5</span></div>
+          <div class="lv"><span>・ 未学習</span><div class="b"><i style="width:61%;background:#9aa5a0"></i></div><span class="n">62</span></div>
+        </div>
+        <div class="btn primary">今日の復習を始める(13問)</div>
+        <div class="grid2"><div class="btn">苦手分野から10問</div><div class="btn">模擬試験</div></div>
+      </div>
+      <div class="tabs"><span class="on"><b>◎</b>ホーム</span><span><b>✎</b>演習</span><span><b>⏱</b>模試</span><span><b>∫</b>分布表</span><span><b>Σ</b>ノート</span></div>
+    </div>
+    <p class="cap">ホーム</p>
+  </div>
+
+  <div>
+    <div class="phone">
+      <div class="status"><span>9:41</span><span>●●● ▮</span></div>
+      <div class="scroll">
+        <div class="qbar"><span>✕</span><div class="track"><i style="width:30%"></i></div><span>4 / 13</span></div>
+        <span class="tag">確率</span>
+        <p class="q">有病率1%の病気の検査で、感度90%、特異度95%。陽性と判定された人が実際に罹患している確率に最も近いものはどれか。</p>
+        <div class="ch ng"><span class="no">1</span>約5%<span class="m">✗ あなたの解答</span></div>
+        <div class="ch ok"><span class="no">2</span>約15%<span class="m">✓ 正解</span></div>
+        <div class="ch"><span class="no">3</span>約50%</div>
+        <div class="ch"><span class="no">4</span>約90%</div>
+        <div class="sec"><h3>あなたの答え</h3><p class="ans-ng">✗ 「約5%」を選んだ。正解は「約15%」</p><p style="color:var(--muted);font-size:.82rem">次の復習: 明日(11/4)・間隔は最初の1日に戻る</p></div>
+        <div class="sec"><h3>解説</h3><p>ベイズの定理。0.01×0.9 = 0.009、0.99×0.05 = 0.0495。0.009 / 0.0585 ≈ 0.154。</p></div>
+        <div class="sec"><h3>あなたのノート</h3><div class="note-line">条件付き確率とベイズの定理</div></div>
+      </div>
+      <div class="result"><b>✗ 不正解</b><div class="btn primary">次へ</div></div>
+    </div>
+    <p class="cap">解答後(不正解)</p>
+  </div>
+
+  <div>
+    <div class="phone">
+      <div class="status"><span>9:41</span><span>●●● ▮</span></div>
+      <div class="scroll">
+        <div class="top"><span class="logo">復習リスト</span><span class="pill">今日 13問</span></div>
+        <div class="card">
+          <span class="h">復習の間隔</span>
+          <div class="steps"><span><b>1</b>日</span><em></em><span><b>3</b>日</span><em></em><span><b>7</b>日</span><em></em><span><b>14</b>日</span><em></em><span><b>30</b>日</span></div>
+        </div>
+        <div class="card">
+          <div class="item"><div class="row"><span class="tag">確率</span><span class="due today">今日</span></div><div class="t">低有病率の検査とベイズの定理</div><div class="dots"><i class="on"></i><i class="on"></i><i></i><i></i><i></i><span>段階 2/5</span></div></div>
+          <div class="item"><div class="row"><span class="tag">検定</span><span class="due today">今日</span></div><div class="t">第一種の過誤</div><div class="dots"><i></i><i></i><i></i><i></i><i></i><span>未着手</span></div></div>
+          <div class="item"><div class="row"><span class="tag">推定</span><span class="due">明日(11/4)</span></div><div class="t">計算: 母平均の信頼区間(t分布)</div><div class="dots"><i class="on"></i><i></i><i></i><i></i><i></i><span>段階 1/5</span></div></div>
+          <div class="item"><div class="row"><span class="tag">回帰</span><span class="due">3日後(11/6)</span></div><div class="t">決定係数R²の解釈</div><div class="dots"><i class="on"></i><i class="on"></i><i></i><i></i><i></i><span>段階 2/5</span></div></div>
+        </div>
+      </div>
+      <div class="tabs"><span class="on"><b>◎</b>ホーム</span><span><b>✎</b>演習</span><span><b>⏱</b>模試</span><span><b>∫</b>分布表</span><span><b>Σ</b>ノート</span></div>
+    </div>
+    <p class="cap">復習リスト</p>
+  </div>
+</div>
+</body>
+</html>
