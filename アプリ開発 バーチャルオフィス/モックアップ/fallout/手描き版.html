@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SV2 Vault モックアップ</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  .wrap { width: 100%; height: 100dvh; display: grid; place-items: center; container-type: size; }
+  .stage { position: relative; width: min(100cqw, calc(100cqh * 16 / 9)); aspect-ratio: 16 / 9; container-type: inline-size; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+  .ui { position: absolute; font-family: Menlo, "Hiragino Kaku Gothic ProN", monospace; color: #7dff8f; text-shadow: 0 0 .4em rgba(90, 255, 120, .55); }
+  .plate { background: #06180c; border: .22cqw solid #c79a3a; border-radius: .5cqw; box-shadow: inset 0 0 1cqw rgba(60, 255, 110, .18); }
+  .clock { left: 50%; top: 1.2cqw; transform: translateX(-50%); padding: .3cqw 2.4cqw; font-size: 2cqw; font-weight: 700; white-space: nowrap; }
+  .count { left: 1.4cqw; top: 1.2cqw; padding: .3cqw 1.2cqw; font-size: 2cqw; font-weight: 700; }
+  .sample { right: 1.4cqw; top: 1.4cqw; padding: .2cqw .8cqw; color: #ffc65a; font-size: 1.1cqw; text-shadow: none; }
+  .button { bottom: 1.5cqw; width: 15cqw; height: 8.4cqw; display: grid; place-items: center; font-size: 2.2cqw; font-weight: 700; }
+  .staff { left: 1.4cqw; }
+  .menu { right: 1.4cqw; }
+  .board { left: 18cqw; right: 18cqw; bottom: 1.5cqw; height: 8.4cqw; display: grid; grid-template-columns: 38% 1fr; align-items: center; gap: 2cqw; padding-inline: 2cqw; font-size: 1.6cqw; font-weight: 700; }
+  .board dl { margin: 0; display: grid; gap: .3cqw; }
+  .board dl div { display: flex; justify-content: space-between; }
+  .board dd { margin: 0; }
+  .board .alert { color: #ffc65a; text-shadow: 0 0 .4em rgba(255, 190, 70, .6); }
+  .row { display: flex; justify-content: space-between; }
+  .gauge { display: flex; gap: .22cqw; margin-top: .5cqw; }
+  .gauge i { flex: 1; height: 1.5cqw; background: #123a1c; }
+  .gauge i.on { background: #6dff84; box-shadow: 0 0 .4em #4dff70; }
+  .bubble { left: 46%; top: 33.5%; transform: translate(-50%, -100%); padding: .4cqw 1cqw; background: #f4ecd0; border: .18cqw solid #2a2018; border-radius: .9cqw; color: #2a2018; font-size: 1.35cqw; font-weight: 700; text-shadow: none; white-space: nowrap; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="stage">
+    <canvas id="c" width="640" height="360"></canvas>
+    <p class="ui plate clock" style="margin:0">2026年 10月 5週 ｜ 18:30</p>
+    <p class="ui plate count" style="margin:0">1</p>
+    <p class="ui plate sample" style="margin:0">MOCKUP</p>
+    <p class="ui bubble" style="margin:0">リマインドが3件あるよ!</p>
+    <div class="ui plate button staff">社員</div>
+    <div class="ui plate board">
+      <dl>
+        <div><dt>やること</dt><dd>17件</dd></div>
+        <div><dt>リマインド</dt><dd class="alert">3件</dd></div>
+      </dl>
+      <div>
+        <div class="row"><span>全体の進み具合</span><span>79%</span></div>
+        <div class="gauge" id="gauge"></div>
+      </div>
+    </div>
+    <div class="ui plate button menu">メニュー</div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+const TILE_X = 18, TILE_Y = 9, OX = 284, OY = 86;
+const ROOM_X = 13, ROOM_Y = 9, WALL = 56;
+const INK = '#17130f';
+
+const iso = (x, y, z = 0) => [Math.round(OX + (x - y) * TILE_X), Math.round(OY + (x + y) * TILE_Y - z)];
+const rect = (x, y, w, h, color) => { ctx.fillStyle = color; ctx.fillRect(Math.round(x), Math.round(y), w, h); };
+
+// アンチエイリアスを出さないよう、多角形は1行ずつ塗る
+function fillPoly(points, color) {
+  const ys = points.map((p) => p[1]);
+  ctx.fillStyle = color;
+  for (let y = Math.min(...ys); y <= Math.max(...ys); y++) {
+    const cross = [];
+    points.forEach((a, i) => {
+      const b = points[(i + 1) % points.length];
+      if ((a[1] <= y && b[1] > y) || (b[1] <= y && a[1] > y)) {
+        cross.push(a[0] + ((y - a[1]) * (b[0] - a[0])) / (b[1] - a[1]));
+      }
+    });
+    cross.sort((p, q) => p - q);
+    for (let i = 0; i + 1 < cross.length; i += 2) {
+      ctx.fillRect(Math.round(cross[i]), y, Math.max(1, Math.round(cross[i + 1] - cross[i])), 1);
+    }
+  }
+}
+
+function line(a, b, color) {
+  ctx.fillStyle = color;
+  const steps = Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]), 1);
+  for (let i = 0; i <= steps; i++) {
+    ctx.fillRect(Math.round(a[0] + ((b[0] - a[0]) * i) / steps), Math.round(a[1] + ((b[1] - a[1]) * i) / steps), 1, 1);
+  }
+}
+
+function box(x, y, z, w, d, h, top, left, right, edge = INK) {
+  const p = (a, b, c) => iso(a, b, c);
+  const t = [p(x, y, z + h), p(x + w, y, z + h), p(x + w, y + d, z + h), p(x, y + d, z + h)];
+  const l = [p(x, y + d, z + h), p(x + w, y + d, z + h), p(x + w, y + d, z), p(x, y + d, z)];
+  const r = [p(x + w, y, z + h), p(x + w, y + d, z + h), p(x + w, y + d, z), p(x + w, y, z)];
+  fillPoly(l, left);
+  fillPoly(r, right);
+  fillPoly(t, top);
+  [[t[0], t[1]], [t[1], t[2]], [t[2], t[3]], [t[3], t[0]], [l[0], l[3]], [l[3], l[2]], [l[2], l[1]], [r[1], r[2]], [r[2], r[3]], [r[3], r[0]]]
+    .forEach(([a, b]) => line(a, b, edge));
+}
+
+function ellipse(cx, cy, rx, ry, fill, edge = INK) {
+  for (let y = -ry; y <= ry; y++) {
+    const half = Math.round(rx * Math.sqrt(1 - (y * y) / (ry * ry)));
+    rect(cx - half, cy + y, half * 2 + 1, 1, edge);
+    if (Math.abs(y) < ry) rect(cx - half + 1, cy + y, Math.max(0, half * 2 - 1), 1, fill);
+  }
+}
+
+function drawFloor() {
+  for (let x = 0; x < ROOM_X; x++) {
+    for (let y = 0; y < ROOM_Y; y++) {
+      const shade = (x + y) % 2 ? '#3b4048' : '#343940';
+      fillPoly([iso(x, y), iso(x + 1, y), iso(x + 1, y + 1), iso(x, y + 1)], shade);
+      line(iso(x, y), iso(x + 1, y), '#23272d');
+      line(iso(x, y), iso(x, y + 1), '#23272d');
+      const [cx, cy] = iso(x + 0.5, y + 0.5);
+      rect(cx - 5, cy, 1, 1, '#555c66');
+      rect(cx + 5, cy, 1, 1, '#555c66');
+      if ((x * 7 + y * 5) % 11 === 0) rect(cx - 2, cy - 1, 5, 2, '#5a3a22');
+    }
+  }
+  // 扉の前の危険標示
+  for (let y = 3; y < 7; y += 0.5) {
+    fillPoly([iso(0.2, y), iso(0.9, y), iso(0.9, y + 0.25), iso(0.2, y + 0.25)], '#e0b52d');
+  }
+  // 課長席の敷物
+  fillPoly([iso(9.6, 1.6), iso(12.6, 1.6), iso(12.6, 5), iso(9.6, 5)], '#2b4f8c');
+  fillPoly([iso(9.9, 1.9), iso(12.3, 1.9), iso(12.3, 4.7), iso(9.9, 4.7)], '#c9a23a');
+  fillPoly([iso(10.1, 2.1), iso(12.1, 2.1), iso(12.1, 4.5), iso(10.1, 4.5)], '#2b4f8c');
+}
+
+function drawWalls() {
+  box(-0.6, -0.6, 0, 0.6, ROOM_Y + 0.6, WALL, '#8d949c', '#1a1d22', '#4a5868');
+  box(-0.6, -0.6, 0, ROOM_X + 0.6, 0.6, WALL, '#8d949c', '#3e4b5c', '#1a1d22');
+
+  const leftWall = (y, z) => iso(0, y, z);
+  const backWall = (x, z) => iso(x, 0, z);
+
+  // Vault-Tecの青と黄の帯、リベット、パネル
+  fillPoly([leftWall(0, 12), leftWall(ROOM_Y, 12), leftWall(ROOM_Y, 0), leftWall(0, 0)], '#26508f');
+  fillPoly([leftWall(0, 15), leftWall(ROOM_Y, 15), leftWall(ROOM_Y, 12), leftWall(0, 12)], '#e0b52d');
+  fillPoly([backWall(0, 12), backWall(ROOM_X, 12), backWall(ROOM_X, 0), backWall(0, 0)], '#1f4378');
+  fillPoly([backWall(0, 15), backWall(ROOM_X, 15), backWall(ROOM_X, 12), backWall(0, 12)], '#c9a23a');
+  for (let y = 0; y <= ROOM_Y; y++) line(leftWall(y, 15), leftWall(y, WALL), '#3c4856');
+  for (let x = 0; x <= ROOM_X; x++) line(backWall(x, 15), backWall(x, WALL), '#2f3a48');
+  for (let y = 0.5; y < ROOM_Y; y++) for (const z of [20, 50]) { const [a, b] = leftWall(y, z); rect(a, b, 1, 1, '#79879a'); }
+  for (let x = 0.5; x < ROOM_X; x++) for (const z of [20, 50]) { const [a, b] = backWall(x, z); rect(a, b, 1, 1, '#66758a'); }
+
+  drawGearDoor();
+
+  // 壁の配管
+  for (const [z, color] of [[46, '#a2562a'], [42, '#6d7682']]) {
+    line(backWall(0, z), backWall(ROOM_X, z), INK);
+    line(backWall(0, z - 1), backWall(ROOM_X, z - 1), color);
+    line(backWall(0, z - 2), backWall(ROOM_X, z - 2), color);
+    line(backWall(0, z - 3), backWall(ROOM_X, z - 3), INK);
+  }
+  for (let x = 2; x < ROOM_X; x += 3) {
+    const [a, b] = backWall(x, 48);
+    rect(a - 1, b, 3, 9, '#c9a23a');
+  }
+
+  // 壁面の大型端末
+  drawWallScreen(3.2, 20, 3, '#0c2614');
+  drawWallScreen(8, 20, 2.2, '#0c2614');
+}
+
+function drawWallScreen(x, z, width, color) {
+  const p = (a, b) => iso(a, 0, b);
+  fillPoly([p(x - 0.15, z + 21), p(x + width + 0.15, z + 21), p(x + width + 0.15, z - 3), p(x - 0.15, z - 3)], '#5b6470');
+  fillPoly([p(x, z + 18), p(x + width, z + 18), p(x + width, z), p(x, z)], color);
+  for (let i = 0; i < 4; i++) {
+    const length = width * (0.35 + ((i * 37) % 50) / 100);
+    line(p(x + 0.2, z + 15 - i * 4), p(x + 0.2 + length, z + 15 - i * 4), '#5dff7a');
+  }
+}
+
+function drawGearDoor() {
+  const center = { y: 5, z: 31 };
+  const toScreen = (radiusY, radiusZ) => iso(0, center.y + radiusY, center.z + radiusZ);
+  const ring = (radius, teeth = 0, depth = 0) => {
+    const points = [];
+    const total = teeth ? teeth * 4 : 40;
+    for (let i = 0; i < total; i++) {
+      const angle = (i / total) * Math.PI * 2;
+      const outer = teeth && (i % 4 === 0 || i % 4 === 1);
+      const r = radius + (outer ? depth : 0);
+      points.push(toScreen((Math.cos(angle) * r) / TILE_X, Math.sin(angle) * r));
+    }
+    return points;
+  };
+  fillPoly(ring(25), INK);
+  fillPoly(ring(21, 10, 3), '#d9b23a');
+  fillPoly(ring(17), '#8f7425');
+  fillPoly(ring(14), '#2b4f8c');
+  fillPoly(ring(4), '#d9b23a');
+  for (let i = 0; i < 6; i++) {
+    const angle = (i / 6) * Math.PI * 2;
+    const [a, b] = toScreen((Math.cos(angle) * 10) / TILE_X, Math.sin(angle) * 10);
+    rect(a - 1, b - 1, 3, 3, '#e8e2c8');
+  }
+}
+
+function terminal(x, y, z, glow) {
+  box(x, y, z, 0.7, 0.7, 13, '#c9c0a0', '#a89f80', '#8d8468');
+  const a = iso(x + 0.08, y + 0.7, z + 11);
+  const b = iso(x + 0.62, y + 0.7, z + 11);
+  const c = iso(x + 0.62, y + 0.7, z + 3);
+  const d = iso(x + 0.08, y + 0.7, z + 3);
+  fillPoly([a, b, c, d], '#07190c');
+  for (let i = 0; i < 3; i++) line([a[0] + 2, a[1] + 3 + i * 2], [a[0] + 3 + (i * 3) % 6, a[1] + 3 + i * 2 + 1], glow);
+  box(x + 0.05, y + 0.72, z, 0.6, 0.28, 1, '#7f7762', '#5e5847', '#4a4538');
+}
+
+function statusLamp(x, y, z, color) {
+  const [a, b] = iso(x, y, z);
+  rect(a, b - 6, 1, 7, '#2c2c2c');
+  rect(a - 2, b - 10, 5, 5, INK);
+  rect(a - 1, b - 9, 3, 3, color);
+  ctx.fillStyle = `${color}40`;
+  ctx.fillRect(a - 4, b - 12, 9, 9);
+}
+
+function desk(x, y, w, d, lamp, wood = false) {
+  const top = wood ? '#b38746' : '#a7a095';
+  box(x, y, 0, 0.3, 0.3, 11, '#555', '#333', '#222');
+  box(x + w - 0.3, y + d - 0.3, 0, 0.3, 0.3, 11, '#555', '#333', '#222');
+  box(x, y, 0, w, d, 11, '#4a4f58', wood ? '#6b4a26' : '#5a6270', wood ? '#553a1e' : '#464d59');
+  box(x - 0.05, y - 0.05, 11, w + 0.1, d + 0.1, 2, top, '#7c6a4c', '#6a5a40');
+  terminal(x + 0.2, y + 0.1, 13, '#7dff8f');
+  box(x + w - 0.7, y + 0.15, 13, 0.25, 0.5, 8, '#2d4f8c', '#26508f', '#1c3c6d');
+  box(x + w - 0.42, y + 0.15, 13, 0.25, 0.5, 7, '#a2562a', '#8c4a22', '#6e3a1b');
+  statusLamp(x + w - 0.1, y + d - 0.2, 13, lamp);
+}
+
+function cabinet(x, y) {
+  box(x, y, 0, 0.9, 0.7, 26, '#7c8590', '#5c6570', '#4a525c');
+  for (const z of [7, 15, 23]) {
+    const a = iso(x + 0.15, y + 0.7, z);
+    const b = iso(x + 0.75, y + 0.7, z);
+    line(a, b, INK);
+    rect((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 2, 3, 1, '#d9d4bd');
+  }
+}
+
+function plant(x, y) {
+  box(x, y, 0, 0.5, 0.5, 6, '#7d4a26', '#6b3e20', '#552f18');
+  const [a, b] = iso(x + 0.25, y + 0.25, 8);
+  for (const [dx, dy, color] of [[-7, -3, '#3f7d3a'], [5, -4, '#4f9a3f'], [-3, -9, '#6db34a'], [3, -11, '#3f7d3a'], [-1, -5, '#9fce4f']]) {
+    ellipse(a + dx, b + dy, 3, 2, color);
+  }
+}
+
+function bottles(x, y, z) {
+  const [a, b] = iso(x, y, z);
+  [0, 3, 6].forEach((dx, i) => {
+    rect(a + dx, b - 7, 3, 7, INK);
+    rect(a + dx + 1, b - 6, 1, 6, i === 1 ? '#7fd5ea' : '#2a1208');
+    rect(a + dx, b - 3, 3, 1, '#e23a2c');
+  });
+}
+
+function radio(x, y, z) {
+  box(x, y, z, 0.8, 0.4, 7, '#6b4a26', '#553a1e', '#44301a');
+  const [a, b] = iso(x + 0.25, y + 0.4, z + 4);
+  ellipse(a, b, 2, 2, '#c9a23a');
+}
+
+function hangingLamp(x, y) {
+  const [a, b] = iso(x, y, 66);
+  line([a, b - 22], [a, b], INK);
+  fillPoly([[a - 6, b + 5], [a + 6, b + 5], [a + 2, b], [a - 2, b]], '#6d7682');
+  rect(a - 3, b + 6, 7, 2, '#ffe9a8');
+  fillPoly([[a - 7, b + 8], [a + 7, b + 8], [a + 26, b + 66], [a - 26, b + 66]], 'rgba(255, 220, 120, .05)');
+}
+
+function vaultBoy(x, y) {
+  const [a, feet] = iso(x, y);
+  const top = feet - 50;
+  const blue = '#2d62b8', yellow = '#f2d24a', skin = '#f5dcb8', hair = '#f0c63a';
+  rect(a - 9, feet - 1, 19, 3, 'rgba(0,0,0,.35)');
+  // 脚と靴
+  box(0, 0, 0, 0, 0, 0, blue, blue, blue, 'transparent');
+  rect(a - 6, feet - 15, 13, 14, INK);
+  rect(a - 5, feet - 15, 5, 13, blue);
+  rect(a + 1, feet - 15, 5, 13, blue);
+  rect(a - 8, feet - 2, 9, 3, INK);
+  rect(a - 7, feet - 2, 7, 2, '#7a4a22');
+  rect(a + 1, feet - 2, 9, 3, INK);
+  rect(a + 2, feet - 2, 7, 2, '#7a4a22');
+  // 胴体
+  rect(a - 7, feet - 29, 15, 15, INK);
+  rect(a - 6, feet - 28, 13, 13, blue);
+  rect(a - 2, feet - 28, 5, 13, yellow);
+  rect(a - 6, feet - 16, 13, 2, yellow);
+  // 腰に当てた左腕
+  rect(a + 7, feet - 28, 5, 11, INK);
+  rect(a + 8, feet - 27, 3, 9, blue);
+  rect(a + 6, feet - 19, 4, 3, skin);
+  // 親指を立てた右腕
+  rect(a - 18, feet - 28, 12, 5, INK);
+  rect(a - 17, feet - 27, 11, 3, blue);
+  ellipse(a - 21, feet - 26, 4, 4, skin);
+  rect(a - 22, feet - 36, 4, 8, INK);
+  rect(a - 21, feet - 35, 2, 7, skin);
+  // 頭
+  ellipse(a + 1, top + 11, 11, 11, skin);
+  ellipse(a + 11, top + 12, 2, 3, skin);
+  for (const [dx, dy, w] of [[-9, -1, 8], [-7, -3, 17], [-4, -4, 16], [-1, -6, 11], [3, -7, 7]]) {
+    rect(a + dx, top + 5 + dy, w, 3, hair);
+  }
+  rect(a - 8, top + 1, 17, 1, INK);
+  rect(a - 10, top + 3, 2, 3, INK);
+  // ウインクと笑顔
+  rect(a - 5, top + 10, 4, 1, INK);
+  rect(a + 4, top + 8, 2, 4, INK);
+  rect(a - 5, top + 15, 12, 1, INK);
+  rect(a - 4, top + 16, 10, 2, '#ffffff');
+  rect(a - 3, top + 18, 8, 1, INK);
+}
+
+function dogmeat(x, y) {
+  const [a, b] = iso(x, y);
+  const tan = '#b5793a', dark = '#3a2616';
+  rect(a - 11, b, 23, 2, 'rgba(0,0,0,.35)');
+  rect(a - 8, b - 9, 14, 8, INK);
+  rect(a - 7, b - 8, 12, 6, tan);
+  rect(a - 7, b - 9, 9, 3, dark);
+  rect(a - 12, b - 11, 5, 2, dark);
+  rect(a - 8, b - 2, 2, 2, tan);
+  rect(a + 2, b - 2, 2, 2, tan);
+  rect(a + 3, b - 15, 8, 8, INK);
+  rect(a + 4, b - 14, 6, 6, tan);
+  rect(a + 3, b - 18, 2, 4, dark);
+  rect(a + 8, b - 18, 2, 4, dark);
+  rect(a + 10, b - 11, 4, 3, tan);
+  rect(a + 13, b - 11, 2, 2, INK);
+  rect(a + 7, b - 12, 1, 1, INK);
+  rect(a + 3, b - 8, 7, 2, '#c7402f');
+}
+
+function bench(x, y) {
+  box(x, y, 0, 0.8, 0.8, 7, '#3b4a3f', '#2c3a30', '#222e26');
+  box(x, y, 7, 0.15, 0.8, 11, '#3b4a3f', '#2c3a30', '#222e26');
+}
+
+function draw() {
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, 640, 360);
+  drawFloor();
+  drawWalls();
+
+  const GREEN = '#45d04f', AMBER = '#f2b632', RED = '#ef3f3f';
+  const items = [
+    [1.5, () => cabinet(0.15, 0.2)],
+    [1.6, () => cabinet(1.15, 0.2)],
+    [2.2, () => plant(12.2, 0.3)],
+    [3, () => box(11.5, 0.2, 0, 0.8, 0.6, 18, '#6d7682', '#4f5763', '#3e4550')],
+    [3.4, () => bottles(11.7, 0.5, 18)],
+    [4.5, () => desk(3.7, 1.3, 2.2, 1, GREEN)],
+    [7.5, () => desk(6.8, 1.3, 2.2, 1, AMBER)],
+    [8.5, () => bench(4.4, 2.7)],
+    [12, () => bench(7.5, 2.7)],
+    [13.2, () => { desk(10.3, 2.5, 2.2, 1.2, AMBER, true); radio(11.4, 3.2, 13); }],
+    [14.7, () => dogmeat(9.6, 4.9)],
+    [8, () => desk(1.2, 6.2, 1.1, 2.3, GREEN, true)],
+    [10.7, () => vaultBoy(5.6, 5.0)],
+    [14.2, () => desk(4.9, 7.3, 2, 0.95, GREEN)],
+    [16.4, () => desk(7.6, 7.3, 2, 0.95, RED)],
+    [18.6, () => desk(10.3, 7.3, 2, 0.95, AMBER)],
+    [17, () => plant(0.4, 8.3)],
+    [21.5, () => plant(12.3, 8.2)],
+  ];
+  items.sort((p, q) => p[0] - q[0]).forEach(([, paint]) => paint());
+  hangingLamp(4.5, 4);
+  hangingLamp(9, 5.5);
+}
+
+draw();
+
+const gauge = document.getElementById('gauge');
+for (let i = 0; i < 20; i++) {
+  const cell = document.createElement('i');
+  if (i < 16) cell.className = 'on';
+  gauge.append(cell);
+}
+</script>
+</body>
+</html>

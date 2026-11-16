@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SV2 バーチャルオフィス</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="stage-wrap">
+    <div class="stage">
+      <div class="screen" id="screen">
+        <canvas id="scene" width="1876" height="878" aria-hidden="true"></canvas>
+        <div id="vaultLayer"></div>
+        <div id="overlay"></div>
+
+        <p class="clock"><span id="date">----</span><span class="sep" aria-hidden="true"></span><span id="time">--:--</span></p>
+        <p class="headcount" aria-label="社員数"><span id="headcount">0</span></p>
+        <p class="sample" id="sample" hidden>サンプルデータ</p>
+        <p class="notice" id="notice" role="status" hidden></p>
+
+        <div class="hud">
+          <button type="button" class="hud-button staff-button" id="staffButton" aria-expanded="false">社員</button>
+
+          <div class="board" id="board" role="button" tabindex="0" aria-label="ダッシュボードを開く">
+            <dl class="summary">
+              <div><dt id="doneLabel">本日の完了</dt><dd id="done">—</dd></div>
+              <div><dt id="pendingLabel">承認待ち</dt><dd id="pending" class="alert">—</dd></div>
+            </dl>
+            <div class="progress">
+              <p><span>全体の進み具合</span><strong id="progressText">—</strong></p>
+              <div class="gauge"><div id="gauge"></div></div>
+            </div>
+          </div>
+
+          <button type="button" class="hud-button menu-button" id="menuButton" aria-expanded="false">
+            メニュー<span class="badge" id="badge" hidden></span>
+          </button>
+        </div>
+
+        <div class="menu" id="menu" hidden>
+          <button type="button" id="menuDashboard">ダッシュボードを見る</button>
+          <button type="button" id="menuTheme">見た目を切り替える</button>
+          <button type="button" id="menuError">エラーの社員を見る</button>
+          <button type="button" id="menuReload">今すぐ更新</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <button type="button" class="toast" id="toast" hidden></button>
+
+  <aside class="drawer left" id="rosterDrawer" aria-label="社員一覧" hidden>
+    <div class="drawer-head">
+      <h2>社員一覧</h2>
+      <button type="button" class="close" data-close="rosterDrawer" aria-label="閉じる">×</button>
+    </div>
+    <nav class="roster" id="roster"></nav>
+  </aside>
+
+  <aside class="drawer right" id="panel" aria-label="社員の詳細" hidden>
+    <div class="drawer-head">
+      <div>
+        <p class="role" id="detailRole"></p>
+        <h2 id="detailName"></h2>
+        <p class="state" id="detailState"></p>
+      </div>
+      <button type="button" class="close" data-close="panel" aria-label="閉じる">×</button>
+    </div>
+    <h3>今やっていること</h3>
+    <p class="task" id="detailNow"></p>
+    <h3>次にやること</h3>
+    <p class="task" id="detailNext"></p>
+    <p class="updated" id="detailUpdated"></p>
+    <section class="chat" id="chat" hidden>
+      <h3>話しかける</h3>
+      <div class="chat-log" id="chatLog"></div>
+      <form id="chatForm">
+        <textarea id="chatInput" rows="2" maxlength="2000" placeholder="指示や質問を入力(Enterで送信)" aria-label="社員へのメッセージ"></textarea>
+        <button type="submit" id="chatSend">送る</button>
+      </form>
+    </section>
+  </aside>
+
+  <aside class="drawer right" id="dashboardDrawer" aria-label="ダッシュボード" hidden>
+    <div class="drawer-head">
+      <div>
+        <h2>ダッシュボード</h2>
+        <p class="updated" id="dashUpdated"></p>
+      </div>
+      <button type="button" class="close" data-close="dashboardDrawer" aria-label="閉じる">×</button>
+    </div>
+    <h3>リマインド</h3>
+    <div id="dashReminders"></div>
+    <h3>やること</h3>
+    <div id="dashTasks"></div>
+    <h3>Notionのタスク</h3>
+    <div id="dashNotion"></div>
+  </aside>
+
+  <script src="scene.js"></script>
+  <script src="vault.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

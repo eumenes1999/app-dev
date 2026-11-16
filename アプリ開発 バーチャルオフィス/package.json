@@ -1,0 +1,39 @@
+{
+  "name": "sv2-dashboard",
+  "displayName": "SV2 ダッシュボード",
+  "description": "SV2バーチャルオフィスをCursor内のパネルで表示する",
+  "version": "0.5.5",
+  "publisher": "eumenes1999",
+  "private": true,
+  "license": "UNLICENSED",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": ["Other"],
+  "main": "./extension.js",
+  "activationEvents": ["onStartupFinished"],
+  "contributes": {
+    "commands": [
+      {
+        "command": "sv2Dashboard.open",
+        "title": "ダッシュボードを開く",
+        "category": "SV2"
+      }
+    ],
+    "configuration": {
+      "title": "SV2 ダッシュボード",
+      "properties": {
+        "sv2Dashboard.statusFile": {
+          "type": "string",
+          "default": "",
+          "description": "読み込む status.json の絶対パス。空欄ならワークスペース内を探し、無ければ同梱のサンプルを表示する。"
+        },
+        "sv2Dashboard.collector": {
+          "type": "string",
+          "default": "/Users/eumenes1999/Downloads/仕事/ダッシュボード/集計.py",
+          "description": "ダッシュボードの集計スクリプトの絶対パス。1分ごとに実行する。空欄なら集計しない。"
+        }
+      }
+    }
+  }
+}

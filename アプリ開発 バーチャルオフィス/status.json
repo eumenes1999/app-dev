@@ -1,0 +1,70 @@
+{
+  "sample": true,
+  "summary": {
+    "doneToday": 3,
+    "pendingApproval": 1,
+    "progress": 68
+  },
+  "staff": [
+    {
+      "id": "secretary",
+      "name": "メモ美",
+      "role": "秘書",
+      "look": "secretary",
+      "status": "working",
+      "now": "来週の予定を整理",
+      "next": "朝の共有メモを作成",
+      "updatedAt": "2026-10-31T17:00:00+09:00"
+    },
+    {
+      "id": "research",
+      "name": "サグ吉",
+      "role": "調査員",
+      "look": "research",
+      "status": "working",
+      "now": "競合の広告文を調査",
+      "next": "調査結果を3点に要約",
+      "updatedAt": "2026-10-31T16:50:00+09:00"
+    },
+    {
+      "id": "writer",
+      "name": "ペン太",
+      "role": "執筆員・技術者",
+      "look": "writer",
+      "status": "idle",
+      "now": "依頼待ち",
+      "next": "LP原稿のたたき台を作成",
+      "updatedAt": "2026-10-31T16:30:00+09:00"
+    },
+    {
+      "id": "ads",
+      "name": "アド吉",
+      "role": "広告分析官",
+      "look": "ads",
+      "status": "error",
+      "now": "Yahoo取込に失敗",
+      "next": "列名を確認して再取込",
+      "updatedAt": "2026-10-31T16:55:00+09:00"
+    },
+    {
+      "id": "accounting",
+      "name": "そろ蔵",
+      "role": "経理",
+      "look": "accounting",
+      "status": "idle",
+      "now": "月末締めの開始待ち",
+      "next": "今月の経費を集計",
+      "updatedAt": "2026-10-31T15:00:00+09:00"
+    },
+    {
+      "id": "repo",
+      "name": "ギッ班長",
+      "role": "リポジトリ番",
+      "look": "repo",
+      "status": "working",
+      "now": "Issueを棚卸し",
+      "next": "古いブランチの一覧を作成",
+      "updatedAt": "2026-10-31T16:58:00+09:00"
+    }
+  ]
+}

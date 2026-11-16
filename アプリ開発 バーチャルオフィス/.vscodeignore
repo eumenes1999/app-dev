@@ -1,0 +1,8 @@
+起動.command
+仕様書.md
+*.vsix
+.DS_Store
+desktop.py
+chat.py
+インストール.command
+モックアップ/**

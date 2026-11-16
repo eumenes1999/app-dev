@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SV2 Vault モックアップ</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  p { margin: 0; }
+  .wrap { width: 100%; height: 100dvh; display: grid; place-items: center; container-type: size; }
+  .stage { width: min(100cqw, calc(100cqh * 1654 / 926)); aspect-ratio: 1654 / 926; container-type: inline-size; }
+  /* --u は背景画像の1px */
+  .screen { --u: calc(100cqw / 1654); position: relative; width: 100%; height: 100%; overflow: hidden; background: url(assets/room.jpg) center / 100% 100%; font-family: Menlo, "Hiragino Kaku Gothic ProN", monospace; }
+  .plate { position: absolute; background: #0a2312; border: calc(var(--u) * 4) solid #b08d3e; border-radius: calc(var(--u) * 12); color: #8dff9c; text-shadow: 0 0 .4em rgba(90, 255, 120, .55); font-weight: 700; box-shadow: inset 0 0 calc(var(--u) * 18) rgba(60, 255, 110, .16); }
+  .clock { left: 50%; top: calc(var(--u) * 6); transform: translateX(-50%); padding: calc(var(--u) * 8) calc(var(--u) * 44); font-size: calc(var(--u) * 36); white-space: nowrap; }
+  .count { left: calc(var(--u) * 16); top: calc(var(--u) * 10); padding: calc(var(--u) * 6) calc(var(--u) * 26); font-size: calc(var(--u) * 36); }
+  .tag { position: absolute; right: calc(var(--u) * 18); top: calc(var(--u) * 14); padding: calc(var(--u) * 4) calc(var(--u) * 14); border: 1px solid #b08d3e; border-radius: 4px; color: #ffc65a; font-size: calc(var(--u) * 20); }
+  .button { bottom: calc(var(--u) * 16); width: calc(var(--u) * 200); height: calc(var(--u) * 92); display: grid; place-items: center; font-size: calc(var(--u) * 36); }
+  .staff { right: calc(var(--u) * 232); }
+  .menu { right: calc(var(--u) * 16); }
+  .board { left: calc(var(--u) * 16); bottom: calc(var(--u) * 16); width: calc(var(--u) * 430); padding: calc(var(--u) * 10) calc(var(--u) * 20); font-size: calc(var(--u) * 24); line-height: 1.4; }
+  .board div.row { display: flex; justify-content: space-between; }
+  .board .alert { color: #ffc65a; }
+  .gauge { display: flex; gap: calc(var(--u) * 3); margin-top: calc(var(--u) * 8); }
+  .gauge i { flex: 1; height: calc(var(--u) * 26); background: #143a1e; }
+  .gauge i.on { background: #6dff84; box-shadow: 0 0 .4em #4dff70; }
+  .lamp { position: absolute; width: calc(var(--u) * 20); height: calc(var(--u) * 20); border: calc(var(--u) * 3) solid #17130f; border-radius: 50%; transform: translate(-50%, -50%); background: #f2b632; transition: background .3s; }
+  .lamp.working { background: #45d04f; box-shadow: 0 0 calc(var(--u) * 16) #45d04f; }
+  .lamp.error { background: #ef3f3f; box-shadow: 0 0 calc(var(--u) * 18) #ef3f3f; animation: blink .7s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: .35; } }
+  .sprite { position: absolute; transform: translate(-50%, -100%); filter: drop-shadow(0 calc(var(--u) * 5) calc(var(--u) * 3) rgba(0, 0, 0, .5)); }
+  .screen-text { position: absolute; display: grid; place-items: center; color: #9dffae; font-size: calc(var(--u) * 7); font-weight: 700; line-height: 1.05; text-align: center; text-shadow: 0 0 .5em #4dff70; background: rgba(8, 40, 20, .78); transform-origin: left top; }
+  .screen-text.error { color: #ffb4a8; text-shadow: 0 0 .5em #ff5a4a; background: rgba(60, 12, 8, .82); }
+  .screen-text.tv { font-size: calc(var(--u) * 10); background: rgba(150, 190, 150, .55); color: #1c2a20; text-shadow: none; }
+  .flame { position: absolute; left: calc(var(--u) * 283); top: calc(var(--u) * 462); width: calc(var(--u) * 20); height: calc(var(--u) * 42); border-radius: 50% 50% 50% 50% / 30% 30% 70% 70%; background: radial-gradient(ellipse at 50% 40%, #fff3b0, #ffa52e 55%, transparent 75%); animation: flame .22s steps(2) infinite; }
+  @keyframes flame { 50% { transform: scaleY(.8); opacity: .75; } }
+  #boy { left: 0; top: 0; height: calc(var(--u) * 180); transition: left 1s linear, top 1s linear; }
+  #dog { left: calc(var(--u) * 1412); top: calc(var(--u) * 592); height: calc(var(--u) * 178); }
+  #bubble { position: absolute; transform: translate(-50%, -100%); max-width: calc(var(--u) * 330); padding: calc(var(--u) * 8) calc(var(--u) * 16); background: #f4ecd0; border: calc(var(--u) * 3) solid #2a2018; border-radius: calc(var(--u) * 16); color: #2a2018; font-size: calc(var(--u) * 24); font-weight: 700; line-height: 1.35; text-align: center; transition: left 1s linear, top 1s linear; }
+  @media (prefers-reduced-motion: reduce) { #boy, #bubble { transition: none; } .lamp.error, .flame { animation: none; } }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="stage">
+    <div class="screen" id="screen">
+      <p class="plate clock" id="clock">----</p>
+      <p class="plate count">1</p>
+      <p class="tag">MOCKUP</p>
+      <div id="screens"></div>
+      <div id="lamps"></div>
+      <span class="flame"></span>
+      <img class="sprite" id="dog" src="assets/sprites/dog_sit.png" alt="ドッグミート">
+      <img class="sprite" id="boy" src="assets/sprites/thumbs.png" alt="Vault Boy">
+      <p id="bubble"></p>
+      <div class="plate button staff">社員</div>
+      <div class="plate board">
+        <div class="row"><span>やること 17件</span><span class="alert">リマインド 3件</span></div>
+        <div class="row"><span>全体の進み具合</span><span>79%</span></div>
+        <div class="gauge" id="gauge"></div>
+      </div>
+      <div class="plate button menu">メニュー</div>
+    </div>
+  </div>
+</main>
+<script>
+// 座標は背景画像のピクセル。stand はVault Boyの足元、screen は端末の画面(左, 上, 幅, 高さ, 傾き)
+const SEATS = [
+  { name: '秘書', lamp: [150, 480], stand: null, screen: null },
+  { name: '調査員', lamp: [640, 340], stand: [590, 470], screen: [680, 233, 30, 38, -28] },
+  { name: '執筆員', lamp: [1000, 410], stand: [810, 520], screen: [970, 325, 30, 38, -28] },
+  { name: '広告分析官', lamp: [495, 720], stand: [770, 640], screen: [565, 583, 36, 44, -28] },
+  { name: '経理', lamp: [740, 800], stand: [1040, 790], screen: [798, 698, 36, 44, -28] },
+  { name: 'リポジトリ番', lamp: [1282, 490], stand: [1060, 640], screen: null },
+];
+const TV = [1036, 268, 52, 22];
+// 見本の流れ。実データでは status.json の変化で動かす。秘書役はロボットが受け持つ
+const SCREEN_TEXT = { working: 'WORKING', error: 'ERROR', idle: 'PLEASE<br>STAND<br>BY' };
+const SCENES = [
+  { seat: 0, state: 'working', dog: 'dog_sit', say: 'リマインドが3件ございます', speaker: [300, 215] },
+  { seat: 1, pose: 'think', state: 'working', dog: 'dog_sit', say: '競合の広告文を調査中' },
+  { seat: 3, pose: 'panic', state: 'error', dog: 'dog_bark', say: 'Yahoo取込に失敗!' },
+  { seat: 3, pose: 'think', state: 'working', dog: 'dog_sit', say: '列名を確認して再取込' },
+  { seat: 5, pose: 'thumbs', state: 'working', dog: 'dog_sit', say: '棚卸し完了!' },
+  { seat: 4, pose: 'sleep', state: 'idle', dog: 'dog_sit', say: 'Zzz… 手が空いてます' },
+];
+const W = 1654, H = 926;
+const pct = (value, total) => `${(value / total) * 100}%`;
+const boy = document.getElementById('boy');
+const dog = document.getElementById('dog');
+const bubble = document.getElementById('bubble');
+const screens = SEATS.map((seat) => {
+  if (!seat.screen) return null;
+  const [left, top, width, height, tilt] = seat.screen;
+  const panel = document.createElement('span');
+  panel.className = 'screen-text';
+  panel.style.left = pct(left, W);
+  panel.style.top = pct(top, H);
+  panel.style.width = pct(width, W);
+  panel.style.height = pct(height, H);
+  panel.style.transform = `skewY(${tilt}deg)`;
+  document.getElementById('screens').append(panel);
+  return panel;
+});
+const tv = document.createElement('span');
+tv.className = 'screen-text tv';
+[tv.style.left, tv.style.top, tv.style.width, tv.style.height] = [pct(TV[0], W), pct(TV[1], H), pct(TV[2], W), pct(TV[3], H)];
+tv.textContent = 'PLEASE STAND BY';
+document.getElementById('screens').append(tv);
+const lamps = SEATS.map((seat) => {
+  const lamp = document.createElement('span');
+  lamp.className = 'lamp';
+  lamp.title = seat.name;
+  lamp.style.left = pct(seat.lamp[0], W);
+  lamp.style.top = pct(seat.lamp[1], H);
+  document.getElementById('lamps').append(lamp);
+  return lamp;
+});
+
+let boySpot = SEATS[1].stand;
+
+function show(index) {
+  const scene = SCENES[index];
+  const seat = SEATS[scene.seat];
+  // 受付はロボットの担当。Vault Boyは直前の場所で待つ
+  const [x, y] = seat.stand || boySpot;
+  boySpot = [x, y];
+  const [talkX, talkY] = scene.speaker || [x, y - 192];
+  boy.src = 'assets/sprites/thumbs.png';
+  boy.style.left = pct(x, W);
+  boy.style.top = pct(y, H);
+  bubble.style.left = pct(talkX, W);
+  bubble.style.top = pct(talkY, H);
+  bubble.textContent = scene.say;
+  lamps.forEach((lamp, i) => {
+    lamp.className = `lamp ${i === scene.seat ? scene.state : 'idle'}`;
+  });
+  screens.forEach((panel, i) => {
+    if (!panel) return;
+    const state = i === scene.seat ? scene.state : 'idle';
+    panel.classList.toggle('error', state === 'error');
+    panel.innerHTML = SCREEN_TEXT[state];
+  });
+  dog.src = `assets/sprites/${scene.dog}.png`;
+  if (scene.pose) setTimeout(() => { boy.src = `assets/sprites/${scene.pose}.png`; }, 1000);
+}
+
+const params = new URLSearchParams(location.search);
+let scene = Number(params.get('scene') || 0);
+show(scene);
+if (!params.has('scene')) {
+  setInterval(() => {
+    scene = (scene + 1) % SCENES.length;
+    show(scene);
+  }, 4500);
+}
+
+const now = new Date();
+const pad = (value) => String(value).padStart(2, '0');
+document.getElementById('clock').textContent = `${now.getFullYear()}年 ${now.getMonth() + 1}月 ${Math.ceil(now.getDate() / 7)}週 ｜ ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+const gauge = document.getElementById('gauge');
+for (let i = 0; i < 24; i++) {
+  const cell = document.createElement('i');
+  if (i < 19) cell.className = 'on';
+  gauge.append(cell);
+}
+</script>
+</body>
+</html>
