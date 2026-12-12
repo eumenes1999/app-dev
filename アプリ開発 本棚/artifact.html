@@ -1,0 +1,569 @@
+<title>全読書の本棚</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;700;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<style>
+/* Layout: three shelves (reading now / up next / finished) of vertical Japanese spines on boards; a side drawer edits one book and writes back to Notion. */
+:root{
+  --bg:#eceef1; --paper:#fbfbfc; --fg:#1a1d24; --mute:#5d6472; --line:#d5d9e0; --soft:#f2f4f7;
+  --accent:#2f4a8a; --accent-fg:#ffffff;
+  --board:#c9b08a; --board-edge:#a88d65; --wall:#e3e6ea;
+  --gold:#c9962a; --ribbon:#c2312d; --ok:#2f7d4f; --warn:#a6532a;
+  --mincho:'Shippori Mincho','Hiragino Mincho ProN','Yu Mincho',serif;
+  --body:'Zen Kaku Gothic New','Hiragino Sans','Noto Sans JP',system-ui,sans-serif;
+  --row:244px;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#121419; --paper:#191c22; --fg:#e7e9ee; --mute:#98a0ae; --line:#2b3038; --soft:#1f232a;
+  --accent:#8fa8e8; --accent-fg:#10131a;
+  --board:#5a4632; --board-edge:#3e3022; --wall:#16191e;
+  --gold:#e0b04a; --ribbon:#e0574f; --ok:#5cc48a; --warn:#e08a5a; color-scheme:dark } }
+:root[data-theme="dark"]{
+  --bg:#121419; --paper:#191c22; --fg:#e7e9ee; --mute:#98a0ae; --line:#2b3038; --soft:#1f232a;
+  --accent:#8fa8e8; --accent-fg:#10131a;
+  --board:#5a4632; --board-edge:#3e3022; --wall:#16191e;
+  --gold:#e0b04a; --ribbon:#e0574f; --ok:#5cc48a; --warn:#e08a5a; color-scheme:dark }
+
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--body);font-size:14px;line-height:1.55}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+.wrap{max-width:1180px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:22px 80px}
+
+header.top{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 24px}
+.ttl h1{font-family:var(--mincho);font-weight:800;font-size:clamp(28px,5vw,40px);margin:0;line-height:1.1;letter-spacing:.04em}
+.ttl p{margin:4px 0 0;color:var(--mute);font-size:13px}
+.counts{display:flex;gap:18px;margin-left:auto}
+.counts div{display:flex;flex-direction:column;align-items:flex-end}
+.counts b{font-family:var(--mincho);font-size:30px;line-height:1;font-variant-numeric:tabular-nums}
+.counts span{font-size:12px;color:var(--mute)}
+
+.bar{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin:18px 0 8px}
+.bar input[type=search],.bar select{border:1px solid var(--line);background:var(--paper);border-radius:8px;padding:7px 10px;min-height:38px}
+.bar input[type=search]{flex:1 1 220px;min-width:0}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--paper)}
+.seg button{border:0;background:none;padding:7px 12px;min-height:36px;font-size:13px}
+.seg button[aria-pressed="true"]{background:var(--fg);color:var(--paper)}
+.sync{font-size:12px;color:var(--mute);display:flex;align-items:center;gap:8px;margin-left:auto}
+.sync button{border:1px solid var(--line);background:var(--paper);border-radius:999px;padding:3px 10px;font-size:12px}
+
+.notice{border:1px solid var(--line);background:var(--paper);border-radius:10px;padding:14px 16px;margin:14px 0;display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}
+.notice b{display:block;margin-bottom:2px}
+.notice p{margin:0;color:var(--mute);font-size:13px;flex:1 1 280px;min-width:0}
+.notice button{border:0;background:var(--accent);color:var(--accent-fg);border-radius:8px;padding:8px 14px;font-weight:700}
+.notice.warn{border-color:var(--warn)}
+
+section.shelf{margin-top:26px}
+.shelf h2{display:flex;align-items:baseline;gap:10px;font-family:var(--mincho);font-weight:700;font-size:20px;margin:0 0 10px;letter-spacing:.06em}
+.shelf h2 small{font-family:var(--body);font-weight:500;font-size:13px;color:var(--mute);letter-spacing:0}
+.shelf .empty{color:var(--mute);font-size:13px;padding:14px 0}
+
+/* spines: every slot is one row tall so the boards line up under each wrapped row */
+.spines{display:flex;flex-wrap:wrap;gap:0 3px;padding:0 10px;
+  background-image:repeating-linear-gradient(to bottom, var(--wall) 0, var(--wall) var(--row), var(--board-edge) var(--row), var(--board) calc(var(--row) + 2px), var(--board) calc(var(--row) + 12px), var(--board-edge) calc(var(--row) + 14px), var(--bg) calc(var(--row) + 14px), var(--bg) calc(var(--row) + 26px));
+  border-radius:4px}
+.slot{height:calc(var(--row) + 26px);display:flex;align-items:flex-end;padding-bottom:26px}
+.spine{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:space-between;
+  border:0;border-radius:2px 2px 1px 1px;padding:12px 0 0;overflow:hidden;
+  box-shadow:inset -3px 0 0 rgba(0,0,0,.12), inset 2px 0 0 rgba(255,255,255,.12);
+  transition:transform .15s ease}
+.spine:hover{transform:translateY(-6px)}
+.spine .t{writing-mode:vertical-rl;text-orientation:mixed;font-family:var(--mincho);font-weight:700;font-size:14px;line-height:1.15;letter-spacing:.08em;max-height:66%;overflow:hidden;white-space:nowrap}
+.spine .a{writing-mode:vertical-rl;font-size:10px;letter-spacing:.05em;opacity:.85;max-height:22%;overflow:hidden;white-space:nowrap;margin-top:6px}
+.spine .p{width:100%;font-size:8.5px;line-height:1.1;text-align:center;padding:4px 1px 5px;margin-top:auto;writing-mode:horizontal-tb;overflow:hidden;white-space:nowrap;text-overflow:clip}
+.spine .stars{position:absolute;top:4px;left:0;right:0;display:flex;justify-content:center;gap:2px}
+.spine .stars i{width:4px;height:4px;border-radius:50%;background:var(--gold)}
+.spine .rib{position:absolute;top:0;right:4px;width:5px;background:var(--ribbon);clip-path:polygon(0 0,100% 0,100% 100%,50% 85%,0 100%)}
+.spine .lib{position:absolute;bottom:22px;left:50%;transform:translateX(-50%);font-size:9px;font-weight:700;padding:0 2px;border-radius:2px;background:rgba(255,255,255,.85);color:#1a1d24}
+
+/* covers */
+.covers{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:18px 14px}
+.cover{display:flex;flex-direction:column;gap:6px;border:0;background:none;padding:0;text-align:left;min-width:0}
+.cv{aspect-ratio:2/3;max-width:100%;border-radius:3px;position:relative;overflow:hidden;padding:12px 10px;display:flex;flex-direction:column;box-shadow:0 1px 2px rgba(0,0,0,.15),0 6px 14px rgba(0,0,0,.10);transition:transform .15s ease}
+.cover:hover .cv{transform:translateY(-3px)}
+.cv .ct{font-family:var(--mincho);font-weight:800;font-size:16px;line-height:1.3;word-break:break-all;overflow:hidden;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical}
+.cv .ca{font-size:11px;margin-top:auto;opacity:.9}
+.cv .band{position:absolute;left:0;right:0;height:18%;opacity:.9}
+.cv.v1 .band{bottom:0}
+.cv.v2{border:0}
+.cv.v2::after{content:"";position:absolute;inset:7px;border:1.5px solid currentColor;opacity:.55;border-radius:2px;pointer-events:none}
+.cv.v3 .ct{writing-mode:vertical-rl;font-size:18px;-webkit-line-clamp:unset;display:block;max-height:78%;margin-left:auto}
+.cover .meta{font-size:12px;color:var(--mute);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.cover .meta b{color:var(--fg);font-weight:700;display:block;overflow:hidden;text-overflow:ellipsis}
+
+/* drawer */
+#scrim{position:fixed;inset:0;background:rgba(10,12,16,.35);z-index:20}
+#drawer{position:fixed;top:0;right:0;bottom:0;width:min(420px,100%);background:var(--paper);border-left:1px solid var(--line);z-index:21;overflow-y:auto;
+  padding-block:calc(18px + env(safe-area-inset-top,0px)) calc(28px + env(safe-area-inset-bottom,0px));padding-left:20px;padding-right:max(20px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:16px}
+#drawer .x{position:absolute;top:calc(10px + env(safe-area-inset-top,0px));right:max(10px,env(safe-area-inset-right,0px));width:36px;height:36px;border:1px solid var(--line);background:var(--paper);border-radius:8px;font-size:18px}
+.dhead{display:grid;grid-template-columns:96px 1fr;gap:14px;align-items:start;padding-right:40px}
+.dhead .cv{width:96px;padding:8px 7px}
+.dhead .cv .ct{font-size:12px}
+.dhead .cv .ca{font-size:9px}
+.dhead h3{font-family:var(--mincho);font-weight:800;font-size:22px;line-height:1.3;margin:0;word-break:break-word}
+.dhead p{margin:4px 0 0;color:var(--mute);font-size:13px}
+.tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.tags span{font-size:11px;border:1px solid var(--line);border-radius:999px;padding:1px 8px;color:var(--mute)}
+.field .lbl{font-size:11px;font-weight:700;letter-spacing:.1em;color:var(--mute);margin:0 0 6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{border:1px solid var(--line);background:var(--soft);border-radius:999px;padding:5px 12px;font-size:13px;min-height:34px}
+.chips button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-fg);font-weight:700}
+.chips button:disabled{opacity:.5;cursor:progress}
+.rate button{font-size:18px;letter-spacing:.05em}
+label.chk{display:flex;align-items:center;gap:8px;font-size:13px}
+.links{display:flex;flex-wrap:wrap;gap:8px}
+.links a{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:8px;padding:7px 12px;text-decoration:none;color:var(--fg);font-size:13px}
+.saving{font-size:12px;color:var(--mute);min-height:1.2em}
+
+/* add dialog */
+#addbox{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;padding:16px}
+#addbox form{background:var(--paper);border:1px solid var(--line);border-radius:12px;width:min(520px,100%);max-height:100%;overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:12px}
+#addbox h3{margin:0;font-family:var(--mincho);font-size:22px}
+#addbox label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mute);font-weight:700}
+#addbox input,#addbox select{border:1px solid var(--line);background:var(--soft);border-radius:8px;padding:8px 10px;font-weight:400;color:var(--fg);font-size:14px;min-width:0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.acts{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
+.acts button{border:1px solid var(--line);background:var(--paper);border-radius:8px;padding:8px 16px}
+.acts button.go{background:var(--accent);border-color:var(--accent);color:var(--accent-fg);font-weight:700}
+.err{color:var(--warn);font-size:13px;min-height:1em}
+
+#fab{position:fixed;right:max(20px,env(safe-area-inset-right,0px));bottom:calc(20px + env(safe-area-inset-bottom,0px));width:56px;height:56px;border-radius:50%;border:0;background:var(--accent);color:var(--accent-fg);font-size:28px;line-height:1;box-shadow:0 4px 14px rgba(0,0,0,.25);z-index:10}
+#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--fg);color:var(--paper);border-radius:10px;padding:10px 14px;display:flex;gap:12px;align-items:center;z-index:40;max-width:calc(100% - 32px);font-size:13px}
+#toast button{border:0;background:none;color:inherit;text-decoration:underline;font-weight:700}
+
+.skel{display:flex;gap:3px;align-items:flex-end;height:var(--row);padding:0 10px;opacity:.5}
+.skel i{display:block;width:30px;border-radius:2px;background:var(--line);animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.4}}
+
+@media (max-width:640px){
+  :root{--row:196px}
+  .spine .t{font-size:12.5px}
+  .counts{margin-left:0;width:100%;justify-content:space-between}
+  .sync{margin-left:0;width:100%}
+  .two{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="ttl">
+      <h1>全読書の本棚</h1>
+      <p>Notion「全読書管理 + 読書感想まとめ」とつながった本棚</p>
+    </div>
+    <div class="counts" aria-live="polite">
+      <div><b id="cReading">–</b><span>いま読んでいる</span></div>
+      <div><b id="cNext">–</b><span>これから読む</span></div>
+      <div><b id="cDone">–</b><span>読み終えた</span></div>
+    </div>
+  </header>
+
+  <div class="bar">
+    <input id="q" type="search" placeholder="書名・著者・出版社で探す" aria-label="本を探す">
+    <select id="cat" aria-label="カテゴリで絞り込む"><option value="">すべてのカテゴリ</option></select>
+    <select id="sort" aria-label="並べ方">
+      <option value="added">追加した順</option>
+      <option value="rating">評価の高い順</option>
+      <option value="color">背の色で</option>
+      <option value="author">著者順</option>
+      <option value="publisher">出版社順</option>
+    </select>
+    <div class="seg" role="group" aria-label="表示">
+      <button id="vSpine" aria-pressed="true">背表紙</button>
+      <button id="vCover" aria-pressed="false">表紙</button>
+    </div>
+    <div class="sync"><span id="syncText">Notionに接続しています…</span><button id="reload" type="button" hidden>Notionから読み直す</button></div>
+  </div>
+
+  <div id="notice" class="notice" hidden></div>
+  <div id="shelves"></div>
+</div>
+
+<button id="fab" type="button" aria-label="本を追加する" title="本を追加する" hidden>+</button>
+
+<div id="scrim" hidden></div>
+<aside id="drawer" hidden aria-label="本の詳細"></aside>
+
+<div id="addbox" hidden>
+  <form id="addform">
+    <h3>本を追加する</h3>
+    <label>書名<input id="aTitle" required maxlength="200"></label>
+    <div class="two">
+      <label>著者<input id="aAuthor" maxlength="120"></label>
+      <label>出版社<input id="aPub" list="pubs" maxlength="80"></label>
+    </div>
+    <datalist id="pubs"></datalist>
+    <div class="two">
+      <label>カテゴリ<select id="aCat"><option value="">なし</option></select></label>
+      <label>ステータス<select id="aStatus"></select></label>
+    </div>
+    <label>本のURL(Amazonなど)<input id="aUrl" type="url" placeholder="https://"></label>
+    <p class="err" id="aErr"></p>
+    <div class="acts"><button type="button" id="aCancel">やめる</button><button type="submit" class="go" id="aGo">本棚に追加</button></div>
+  </form>
+</div>
+
+<div id="toast" hidden></div>
+
+<script>
+'use strict';
+// ------------------------------------------------------------------ Notion wiring
+const SERVER = 'Notion';
+const T_QUERY = 'notion-query-data-sources', T_UPDATE = 'notion-update-page', T_CREATE = 'notion-create-pages';
+const VIEW_URL = 'https://app.notion.com/p/625b64ab910d4adb8e3dd5327099c3a5?v=2c1d1e51874c44279147c14c9510e8b6';
+const DATA_SOURCE = '5464372e-e957-4294-adde-e7e04e1e402c';
+const TEMPLATE = '8cb142a6-dfc5-4653-9124-6192b86a1168';
+const P = { title: '本の名前', author: '著者', pub: '出版社', cat: 'カテゴリ', status: 'ステータス', rate: '評価', link: '本のURL', created: 'date:作成日:start' };
+const FIELDS = ['本の名前', '著者', '出版社', 'カテゴリ', 'ステータス', '評価', '本のURL', '作成日'];
+const READING = ['読書中(25％)', '読書中(50％)', '読書中(75％)'];
+const DONE = ['読破＋感想(未)', '読破＋感想(記載済)'];
+const NEXT = ['未読', '未購入'];
+const STATUS_ORDER = ['未購入', '未読', ...READING, ...DONE];
+const STATUS_LABEL = { '未購入': '未購入', '未読': '未読', '読書中(25％)': '25%', '読書中(50％)': '50%', '読書中(75％)': '75%', '読破＋感想(未)': '読了(感想まだ)', '読破＋感想(記載済)': '読了(感想あり)' };
+const LIB = '図書館';
+const RATES = ['', '★★★', '★★★★', '★★★★★'];
+const CACHE = { staleTime: 10 * 60 * 1000, gcTime: 7 * 24 * 3600 * 1000 };
+
+let mcp = null, books = [], loadedAt = 0;
+const ui = { q: '', cat: '', sort: 'added', view: 'spine', open: null };
+
+// ------------------------------------------------------------------ helpers
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const plain = v => { if (v == null) return ''; const s = String(v); if (!/[<&]/.test(s)) return s.trim(); return (new DOMParser().parseFromString(s, 'text/html').body.textContent || '').trim(); };
+const arr = v => { if (Array.isArray(v)) return v.map(plain).filter(Boolean); if (typeof v === 'string' && v.trim().startsWith('[')){ try { return JSON.parse(v).map(plain).filter(Boolean); } catch (e) {} } return v ? [plain(v)] : []; };
+const safeUrl = u => (typeof u === 'string' && /^https:\/\//.test(u.trim())) ? u.trim() : '';
+function hash(s){ let h = 2166136261; for (let i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+
+// book-cloth palette: [background, ink]
+const CLOTH = [
+  ['#1f3a5f', '#f1e9d8'], ['#7a1f2b', '#f5e6d6'], ['#2f5d50', '#efe8d2'], ['#d9c9a3', '#2a2218'], ['#3d3a4f', '#e9e3f0'],
+  ['#b5502f', '#fbefe2'], ['#e8e2d4', '#2b2f3a'], ['#556b2f', '#f3efd9'], ['#8b6b3e', '#fbf3e4'], ['#24292f', '#e7d9b5'],
+  ['#4f7aa8', '#f7f4ec'], ['#c49a3a', '#1f1a12'], ['#6b4a6e', '#f4e9f2'], ['#a8b5a2', '#1f2620'], ['#9e2f2f', '#f2d7a5'],
+  ['#305a7a', '#e5c886'], ['#ddd0bb', '#7a1f2b'], ['#3b5249', '#d9c5a0'],
+];
+function cloth(b){ return CLOTH[hash(b.title + '|' + b.author) % CLOTH.length]; }
+function hueOf(hex){ const n = parseInt(hex.slice(1), 16), r = (n >> 16) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; if (!d) return 400 + mx; let h;
+  if (mx === r) h = ((g - b) / d) % 6; else if (mx === g) h = (b - r) / d + 2; else h = (r - g) / d + 4; return (h * 60 + 360) % 360; }
+
+function toBook(row){
+  const st = arr(row[P.status]);
+  const rate = plain(row[P.rate]);
+  return {
+    id: row.url, notion: safeUrl(row.url),
+    title: plain(row[P.title]) || '(無題)', author: plain(row[P.author]), pub: plain(row[P.pub]),
+    cats: arr(row[P.cat]), statuses: st, rate: Math.max(0, RATES.indexOf(rate)), link: safeUrl(row[P.link]),
+    created: row[P.created] || row['date:作成日:start'] || '',
+  };
+}
+function mainStatus(b){
+  for (const s of [...DONE].reverse()) if (b.statuses.includes(s)) return s;
+  for (const s of [...READING].reverse()) if (b.statuses.includes(s)) return s;
+  for (const s of NEXT) if (b.statuses.includes(s)) return s;
+  return '';
+}
+function group(b){ const s = mainStatus(b); return READING.includes(s) ? 'reading' : DONE.includes(s) ? 'done' : 'next'; }
+
+// ------------------------------------------------------------------ errors → what to tell the viewer
+function explain(err, verb){
+  const c = err && err.code;
+  switch (c){
+    case 'server_not_connected': case 'server_not_found': case 'selection_required':
+      return { t: 'Notionが接続されていない', d: 'claude.ai の「設定 → コネクタ」でNotionを接続してから、このページを開き直してください。' };
+    case 'needs_reauth':
+      return { t: 'Notionの接続が切れている', d: 'claude.ai の「設定 → コネクタ」でNotionをつなぎ直してください。' };
+    case 'not_in_manifest': case 'blocked_by_policy':
+      return { t: 'このページではNotionを使えない', d: 'このページでのNotionの利用が許可されていません。ページ右上の権限の設定から許可できます。' };
+    case 'approval_required':
+      return { t: 'Notionの利用に許可が必要', d: '下のボタンを押すと、claude.ai が許可を確認します。', action: true };
+    case 'not_granted': case 'capability_disabled': case 'capability_removed': case 'held_export':
+      return { t: 'ここではNotionにつながらない', d: (err.message && c === 'held_export') ? err.message : 'claude.ai でこのページを開くと、Notionの本棚を読み込みます。' };
+    case 'server_unavailable': case 'rate_limited':
+      return { t: 'Notionが応答していない', d: '少し待ってから読み直してください。', retry: true };
+    case 'tool_error':
+      return { t: 'Notionが' + verb + 'を断った', d: (err.message || '').slice(0, 240) || 'データベースを開ける権限があるか確かめてください。' };
+    case 'response_too_large':
+      return { t: '一度に読み込める量を超えた', d: '本の数が多すぎて読み込めませんでした。' };
+    default:
+      return { t: 'Notionとのやり取りに失敗した', d: (err && err.message ? err.message.slice(0, 200) : '') || '時間をおいて読み直してください。', retry: true };
+  }
+}
+function showNotice(info, onAction){
+  const n = $('notice'); n.textContent = ''; n.hidden = !info; if (!info) return;
+  n.className = 'notice warn';
+  const p = el('p'); const b = el('b', null, info.t); p.append(b, document.createTextNode(info.d)); n.appendChild(p);
+  if (info.action || info.retry){ const btn = el('button', null, info.action ? 'Notionの利用を許可する' : 'もう一度読み込む'); btn.type = 'button'; btn.addEventListener('click', () => onAction && onAction()); n.appendChild(btn); }
+}
+
+// ------------------------------------------------------------------ load
+function payloadOf(res){
+  let p = res && res.payload;
+  if (typeof p === 'string'){ try { p = JSON.parse(p); } catch (e) { p = null; } }
+  if (!p && res && Array.isArray(res.content)){ for (const c of res.content){ if (c.type === 'text'){ try { p = JSON.parse(c.text); break; } catch (e) {} } } }
+  return p || {};
+}
+let loading = false;
+async function loadAll(refresh){
+  if (!mcp || loading) return;
+  loading = true; $('syncText').textContent = 'Notionから読み込んでいます…'; $('reload').hidden = true;
+  if (!books.length) renderSkeleton();
+  try {
+    const rows = []; let cursor = null, pages = 0, storedAt = 0;
+    do {
+      const data = { mode: 'view', view_url: VIEW_URL, page_size: 100, archive_status: 'active', filter_properties: FIELDS };
+      if (cursor) data.start_cursor = cursor;
+      const res = await mcp.callTool(SERVER, T_QUERY, { data }, { cache: refresh ? { ...CACHE, refresh: true } : CACHE });
+      if (res.cache && res.cache.storedAt) storedAt = storedAt ? Math.min(storedAt, res.cache.storedAt) : res.cache.storedAt;
+      const p = payloadOf(res);
+      if (!Array.isArray(p.results)) throw { code: 'tool_error', message: 'Notionの返答に本の一覧が含まれていませんでした。' };
+      rows.push(...p.results);
+      cursor = p.has_more ? p.next_cursor : null; pages++;
+    } while (cursor && pages < 20);
+    books = rows.map(toBook);
+    loadedAt = storedAt || Date.now();
+    showNotice(null);
+    fillFilters(); render();
+    $('fab').hidden = false;
+    $('syncText').textContent = books.length + '冊 · ' + new Date(loadedAt).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }) + ' に読み込み';
+  } catch (err){
+    const info = explain(err, '読み込み');
+    showNotice(info, () => loadAll(true));
+    $('syncText').textContent = books.length ? '前回の読み込みを表示中' : '読み込めませんでした';
+    if (['needs_reauth', 'server_not_connected', 'not_in_manifest', 'blocked_by_policy'].includes(err && err.code)){ books = []; render(); }
+    else if (!books.length) $('shelves').textContent = '';
+  } finally {
+    loading = false; $('reload').hidden = false;
+  }
+}
+
+// ------------------------------------------------------------------ render
+function fillFilters(){
+  const cats = new Map(); const pubs = new Set();
+  books.forEach(b => { b.cats.forEach(c => cats.set(c, (cats.get(c) || 0) + 1)); if (b.pub) pubs.add(b.pub); });
+  const sel = $('cat'), keep = sel.value; sel.length = 1;
+  [...cats].sort((a, b) => b[1] - a[1]).forEach(([c, n]) => { const o = el('option', null, c + '(' + n + ')'); o.value = c; sel.appendChild(o); });
+  sel.value = keep;
+  const ac = $('aCat'); ac.length = 1; [...cats.keys()].sort((a, b) => a.localeCompare(b, 'ja')).forEach(c => { const o = el('option', null, c); o.value = c; ac.appendChild(o); });
+  const dl = $('pubs'); dl.textContent = ''; [...pubs].sort((a, b) => a.localeCompare(b, 'ja')).forEach(p => { const o = el('option'); o.value = p; dl.appendChild(o); });
+}
+function visible(){
+  const q = ui.q.trim().toLowerCase();
+  return books.filter(b => (!ui.cat || b.cats.includes(ui.cat)) && (!q || (b.title + ' ' + b.author + ' ' + b.pub).toLowerCase().includes(q)));
+}
+function sorted(list){
+  const by = {
+    added: (a, b) => (b.created || '').localeCompare(a.created || ''),
+    rating: (a, b) => b.rate - a.rate || (b.created || '').localeCompare(a.created || ''),
+    color: (a, b) => hueOf(cloth(a)[0]) - hueOf(cloth(b)[0]),
+    author: (a, b) => (a.author || '～').localeCompare(b.author || '～', 'ja') || a.title.localeCompare(b.title, 'ja'),
+    publisher: (a, b) => (a.pub || '～').localeCompare(b.pub || '～', 'ja') || a.title.localeCompare(b.title, 'ja'),
+  }[ui.sort];
+  return list.slice().sort(by);
+}
+function renderSkeleton(){
+  const box = $('shelves'); box.textContent = '';
+  const s = el('section', 'shelf'); s.appendChild(el('h2', null, '本を並べています…'));
+  const sk = el('div', 'skel'); for (let i = 0; i < 24; i++){ const b = el('i'); b.style.height = (70 + (i * 37 % 30)) + '%'; sk.appendChild(b); }
+  s.appendChild(sk); box.appendChild(s);
+}
+function render(){
+  const all = books;
+  $('cReading').textContent = all.filter(b => group(b) === 'reading').length;
+  $('cNext').textContent = all.filter(b => group(b) === 'next').length;
+  $('cDone').textContent = all.filter(b => group(b) === 'done').length;
+  const box = $('shelves'); box.textContent = '';
+  if (!books.length) return;
+  const list = sorted(visible());
+  const groups = [['reading', 'いま読んでいる'], ['next', 'これから読む'], ['done', '読み終えた']];
+  for (const [g, name] of groups){
+    const items = list.filter(b => group(b) === g);
+    const s = el('section', 'shelf');
+    const h = el('h2', null, name); h.appendChild(el('small', null, items.length + '冊')); s.appendChild(h);
+    if (!items.length){ s.appendChild(el('p', 'empty', ui.q || ui.cat ? '条件に合う本はない。' : 'この棚はまだ空。')); box.appendChild(s); continue; }
+    const holder = el('div', ui.view === 'spine' ? 'spines' : 'covers');
+    items.forEach(b => holder.appendChild(ui.view === 'spine' ? spineEl(b) : coverEl(b)));
+    s.appendChild(holder); box.appendChild(s);
+  }
+}
+function spineEl(b){
+  const [bg, ink] = cloth(b), h = hash(b.title);
+  const slot = el('div', 'slot');
+  const sp = el('button', 'spine'); sp.type = 'button';
+  sp.setAttribute('aria-label', b.title + (b.author ? '、' + b.author : ''));
+  const w = Math.round(Math.min(48, Math.max(28, 20 + b.title.length * 1.1 + (h % 7))));
+  sp.style.width = w + 'px'; sp.style.height = (78 + (h % 22)) + '%';
+  sp.style.background = bg; sp.style.color = ink;
+  if (b.rate){ const st = el('span', 'stars'); for (let i = 0; i < b.rate + 2; i++) st.appendChild(el('i')); sp.appendChild(st); }
+  const s = mainStatus(b);
+  if (READING.includes(s)){ const r = el('span', 'rib'); r.style.height = (parseInt(s.match(/\d+/)[0], 10) * 0.6) + '%'; sp.appendChild(r); }
+  sp.appendChild(el('span', 't', b.title));
+  if (b.author) sp.appendChild(el('span', 'a', b.author));
+  if (b.statuses.includes(LIB)) sp.appendChild(el('span', 'lib', '館'));
+  const p = el('span', 'p', b.pub ? b.pub.replace(/株式会社/, '').slice(0, 6) : ''); p.style.background = 'rgba(0,0,0,.18)'; sp.appendChild(p);
+  sp.addEventListener('click', () => openBook(b.id));
+  slot.appendChild(sp); return slot;
+}
+function coverArt(b){
+  const [bg, ink] = cloth(b), v = 1 + hash(b.author + b.title) % 3;
+  const cv = el('div', 'cv v' + v); cv.style.background = bg; cv.style.color = ink;
+  if (v === 1){ const band = el('span', 'band'); band.style.background = ink; band.style.opacity = '.18'; cv.appendChild(band); }
+  cv.appendChild(el('span', 'ct', b.title));
+  cv.appendChild(el('span', 'ca', b.author || ''));
+  return cv;
+}
+function coverEl(b){
+  const c = el('button', 'cover'); c.type = 'button';
+  c.appendChild(coverArt(b));
+  const m = el('span', 'meta'); m.appendChild(el('b', null, b.title)); m.appendChild(document.createTextNode((b.author || '') + (b.rate ? ' · ' + RATES[b.rate] : '')));
+  c.appendChild(m);
+  c.addEventListener('click', () => openBook(b.id));
+  return c;
+}
+
+// ------------------------------------------------------------------ drawer: edit one book
+function openBook(id){ ui.open = id; drawBook(); $('drawer').hidden = false; $('scrim').hidden = false; $('drawer').querySelector('.x')?.focus(); }
+function closeBook(){ ui.open = null; $('drawer').hidden = true; $('scrim').hidden = true; }
+$('scrim').addEventListener('click', closeBook);
+addEventListener('keydown', e => { if (e.key === 'Escape'){ if (!$('addbox').hidden) closeAdd(); else if (ui.open) closeBook(); } });
+
+let busy = false;
+function drawBook(){
+  const b = books.find(x => x.id === ui.open); const d = $('drawer'); d.textContent = '';
+  if (!b){ closeBook(); return; }
+  const x = el('button', 'x', '×'); x.type = 'button'; x.setAttribute('aria-label', '閉じる'); x.addEventListener('click', closeBook); d.appendChild(x);
+  const head = el('div', 'dhead'); head.appendChild(coverArt(b));
+  const info = el('div'); info.appendChild(el('h3', null, b.title));
+  info.appendChild(el('p', null, [b.author, b.pub].filter(Boolean).join(' · ') || '著者・出版社は未登録'));
+  if (b.cats.length){ const t = el('div', 'tags'); b.cats.forEach(c => t.appendChild(el('span', null, c))); info.appendChild(t); }
+  head.appendChild(info); d.appendChild(head);
+
+  // status
+  const f1 = el('div', 'field'); f1.appendChild(el('p', 'lbl', 'ステータス'));
+  const c1 = el('div', 'chips'); const cur = mainStatus(b);
+  STATUS_ORDER.forEach(s => { const btn = el('button', null, STATUS_LABEL[s]); btn.type = 'button'; btn.disabled = busy;
+    btn.setAttribute('aria-pressed', s === cur);
+    btn.addEventListener('click', () => { if (s !== cur) setStatus(b, s); });
+    c1.appendChild(btn); });
+  f1.appendChild(c1);
+  const lib = el('label', 'chk'); const cb = el('input'); cb.type = 'checkbox'; cb.id = 'libchk'; cb.checked = b.statuses.includes(LIB); cb.disabled = busy;
+  cb.addEventListener('change', () => setLibrary(b, cb.checked));
+  lib.append(cb, document.createTextNode('図書館で借りる本')); lib.style.marginTop = '8px'; f1.appendChild(lib);
+  d.appendChild(f1);
+
+  // rating
+  const f2 = el('div', 'field'); f2.appendChild(el('p', 'lbl', '評価'));
+  const c2 = el('div', 'chips rate');
+  [0, 1, 2, 3].forEach(r => { const btn = el('button', null, r ? RATES[r] : 'なし'); btn.type = 'button'; btn.disabled = busy;
+    btn.setAttribute('aria-pressed', r === b.rate); btn.addEventListener('click', () => { if (r !== b.rate) setRate(b, r); }); c2.appendChild(btn); });
+  f2.appendChild(c2); d.appendChild(f2);
+
+  d.appendChild(el('p', 'saving', busy ? 'Notionに保存しています…' : ''));
+
+  const links = el('div', 'links');
+  if (b.notion){ const a = el('a', null, 'Notionで開く・感想を書く ↗'); a.href = b.notion; a.target = '_blank'; a.rel = 'noopener'; links.appendChild(a); }
+  if (b.link){ const a = el('a', null, '本のページ ↗'); a.href = b.link; a.target = '_blank'; a.rel = 'noopener'; links.appendChild(a); }
+  d.appendChild(links);
+  if (b.created) d.appendChild(el('p', 'saving', b.created.slice(0, 10) + ' に登録'));
+}
+
+// ------------------------------------------------------------------ writes
+async function writeProps(b, props, apply, revert, msg){
+  if (!mcp || busy) return;
+  busy = true; apply(); render(); drawBook();
+  try {
+    await mcp.callTool(SERVER, T_UPDATE, { page_id: b.notion || b.id, command: 'update_properties', properties: props });
+    mcp.invalidate(SERVER, T_QUERY).catch(() => {});
+    busy = false; render(); drawBook();
+    return true;
+  } catch (err){
+    revert(); busy = false; render(); drawBook();
+    const info = explain(err, '保存');
+    toast(info.t + '。' + (err && err.code === 'server_unavailable' ? '保存されたか分からないので、Notionから読み直して確かめてください。' : '変更は元に戻しました。'));
+    return false;
+  }
+}
+function statusArray(b, main, lib){ const out = [main]; if (lib) out.push(LIB); return out; }
+async function setStatus(b, s){
+  const prev = b.statuses.slice(), lib = prev.includes(LIB);
+  const next = statusArray(b, s, lib);
+  const ok = await writeProps(b, { [P.status]: JSON.stringify(next) }, () => { b.statuses = next; }, () => { b.statuses = prev; });
+  if (ok) toast('「' + b.title + '」を「' + STATUS_LABEL[s] + '」にした', () => writeProps(b, { [P.status]: JSON.stringify(prev) }, () => { b.statuses = prev; }, () => { b.statuses = next; }));
+}
+async function setLibrary(b, on){
+  const prev = b.statuses.slice(), main = mainStatus(b);
+  const next = main ? statusArray(b, main, on) : (on ? [LIB] : []);
+  await writeProps(b, { [P.status]: JSON.stringify(next) }, () => { b.statuses = next; }, () => { b.statuses = prev; });
+}
+async function setRate(b, r){
+  const prev = b.rate;
+  const ok = await writeProps(b, { [P.rate]: r ? RATES[r] : null }, () => { b.rate = r; }, () => { b.rate = prev; });
+  if (ok) toast('評価を' + (r ? RATES[r] : 'なし') + 'にした', () => writeProps(b, { [P.rate]: prev ? RATES[prev] : null }, () => { b.rate = prev; }, () => { b.rate = r; }));
+}
+
+let toastT = 0;
+function toast(text, undo){
+  const t = $('toast'); t.textContent = ''; t.appendChild(el('span', null, text));
+  if (undo){ const u = el('button', null, '元に戻す'); u.type = 'button'; u.addEventListener('click', () => { t.hidden = true; undo(); }); t.appendChild(u); }
+  t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 6000);
+}
+
+// ------------------------------------------------------------------ add a book
+const aStatus = $('aStatus');
+STATUS_ORDER.forEach(s => { const o = el('option', null, s); o.value = s; aStatus.appendChild(o); });
+aStatus.value = '未読';
+$('fab').addEventListener('click', () => { $('addform').reset(); aStatus.value = '未読'; $('aErr').textContent = ''; $('addbox').hidden = false; $('scrim').hidden = false; $('aTitle').focus(); });
+function closeAdd(){ $('addbox').hidden = true; if (!ui.open) $('scrim').hidden = true; }
+$('aCancel').addEventListener('click', closeAdd);
+$('addbox').addEventListener('click', e => { if (e.target === $('addbox')) closeAdd(); });
+$('addform').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (!mcp) return;
+  const title = $('aTitle').value.trim(); if (!title) return;
+  const url = $('aUrl').value.trim();
+  if (url && !/^https:\/\//.test(url)){ $('aErr').textContent = 'URLは https:// で始まるものを入れてください。'; return; }
+  const props = { [P.title]: title, [P.status]: JSON.stringify([aStatus.value]),
+    'date:作成日:start': new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), 'date:作成日:is_datetime': 0 };
+  const au = $('aAuthor').value.trim(), pu = $('aPub').value.trim(), ca = $('aCat').value;
+  if (au) props[P.author] = au;
+  if (pu) props[P.pub] = pu;
+  if (ca) props[P.cat] = JSON.stringify([ca]);
+  if (url) props[P.link] = url;
+  const go = $('aGo'); go.disabled = true; go.textContent = '追加しています…'; $('aErr').textContent = '';
+  try {
+    await mcp.callTool(SERVER, T_CREATE, { parent: { type: 'data_source_id', data_source_id: DATA_SOURCE }, pages: [{ properties: props, template_id: TEMPLATE }] });
+    closeAdd(); toast('「' + title + '」を本棚に追加した');
+    await mcp.invalidate(SERVER, T_QUERY).catch(() => {});
+    loadAll(true);
+  } catch (err){
+    const info = explain(err, '追加');
+    $('aErr').textContent = info.t + '。' + (['server_unavailable', 'upstream_error'].includes(err && err.code) ? '追加されたか分からないので、Notionで確かめてから追加し直してください。' : info.d);
+  } finally { go.disabled = false; go.textContent = '本棚に追加'; }
+});
+
+// ------------------------------------------------------------------ controls
+$('q').addEventListener('input', e => { ui.q = e.target.value; render(); });
+$('cat').addEventListener('change', e => { ui.cat = e.target.value; render(); });
+$('sort').addEventListener('change', e => { ui.sort = e.target.value; render(); });
+const setView = v => { ui.view = v; $('vSpine').setAttribute('aria-pressed', v === 'spine'); $('vCover').setAttribute('aria-pressed', v === 'cover'); render(); try { localStorage.setItem('shelf_view', v); } catch (e) {} };
+$('vSpine').addEventListener('click', () => setView('spine'));
+$('vCover').addEventListener('click', () => setView('cover'));
+$('reload').addEventListener('click', () => loadAll(true));
+try { const v = localStorage.getItem('shelf_view'); if (v === 'cover' || v === 'spine') setView(v); } catch (e) {}
+
+// ------------------------------------------------------------------ boot
+renderSkeleton();
+(async () => {
+  try { mcp = window.claude && window.claude.use ? await window.claude.use('mcp') : null; } catch (e) { mcp = null; }
+  if (!mcp){
+    $('shelves').textContent = '';
+    $('syncText').textContent = 'Notionにつながっていません';
+    showNotice({ t: 'ここではNotionにつながらない', d: 'claude.ai でこのページを開くと、Notionの「全読書管理」から本棚を読み込みます。' });
+    return;
+  }
+  loadAll(false);
+})();
+</script>

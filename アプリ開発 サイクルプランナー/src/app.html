@@ -1,0 +1,762 @@
+<title>Kawazoi</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Sans+JP:wght@400;500;700&display=swap">
+<style>
+/* Layout: a ride sheet on the left (bottom on phones) and the map filling the rest, elevation strip docked under the map. */
+:root{
+  --bg:#e8ecea; --panel:#fbfcfb; --fg:#18211d; --mute:#5c6a63; --line:#d3dbd7; --soft:#eef2f0;
+  --accent:#0e7a68;
+  --land:#e6eae3; --water:#a8cddc; --quiet:#ffffff; --quiet-case:#c9cfc8; --road:#efc25f; --lane:#7cb342; --path:#2e9b52;
+  --r0:#e0531f; --r1:#1f6fd0; --r2:#7a4be0; --case:#ffffff;
+  --shade-dark:.42; --shade-light:.38;
+  --disp:'Barlow Condensed','Arial Narrow',sans-serif;
+  --body:'IBM Plex Sans JP','Hiragino Sans','Noto Sans JP',system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#101412; --panel:#171c1a; --fg:#e4eae7; --mute:#93a19a; --line:#2a3330; --soft:#1e2522;
+  --accent:#3fc2a6;
+  --land:#1a201d; --water:#1f3f52; --quiet:#3a4440; --quiet-case:#2a322f; --road:#9c7a2e; --lane:#7fae3c; --path:#3db466;
+  --r0:#ff7a45; --r1:#5aa2ff; --r2:#ab8bff; --case:#0c0f0e;
+  --shade-dark:.65; --shade-light:.10; color-scheme:dark } }
+:root[data-theme="dark"]{
+  --bg:#101412; --panel:#171c1a; --fg:#e4eae7; --mute:#93a19a; --line:#2a3330; --soft:#1e2522;
+  --accent:#3fc2a6;
+  --land:#1a201d; --water:#1f3f52; --quiet:#3a4440; --quiet-case:#2a322f; --road:#9c7a2e; --lane:#7fae3c; --path:#3db466;
+  --r0:#ff7a45; --r1:#5aa2ff; --r2:#ab8bff; --case:#0c0f0e;
+  --shade-dark:.65; --shade-light:.10; color-scheme:dark }
+
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--body);font-size:14px;line-height:1.5}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.num{font-family:var(--disp);font-variant-numeric:tabular-nums;letter-spacing:.01em}
+
+#app{display:grid;grid-template-columns:minmax(320px,380px) 1fr;height:100%}
+#side{background:var(--panel);border-right:1px solid var(--line);overflow-y:auto;
+  padding-block:18px 28px;padding-left:max(18px,env(safe-area-inset-left,0px));padding-right:18px;display:flex;flex-direction:column;gap:18px}
+#mapwrap{position:relative;min-width:0;min-height:0;display:grid;grid-template-rows:1fr auto}
+#map{display:block;width:100%;height:100%;touch-action:none;cursor:grab;background:var(--land)}
+#map.drag{cursor:grabbing}
+
+.brand h1{font-family:var(--disp);font-weight:700;font-size:40px;line-height:1;margin:0;letter-spacing:.02em}
+.brand p{margin:2px 0 0;color:var(--mute);font-size:13px}
+.lbl{font-size:11px;letter-spacing:.12em;color:var(--mute);margin:0 0 6px;font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{border:1px solid var(--line);background:var(--soft);border-radius:999px;padding:4px 12px;font-size:13px}
+.chips button[aria-pressed="true"]{background:var(--fg);color:var(--panel);border-color:var(--fg)}
+.hint{font-size:12px;color:var(--mute);margin:6px 0 0}
+
+.dist{display:flex;align-items:baseline;gap:8px}
+.dist .big{font-family:var(--disp);font-weight:700;font-size:52px;line-height:.9}
+.dist .unit{font-family:var(--disp);font-size:22px;font-weight:600}
+.dist .sub{font-size:12px;color:var(--mute);margin-left:auto;text-align:right}
+input[type=range]{width:100%;accent-color:var(--accent);margin:8px 0 0}
+.ticks{display:flex;justify-content:space-between;font-family:var(--disp);font-size:13px;color:var(--mute);padding:0 4px}
+.row{display:flex;align-items:center;gap:10px}
+.row input[type=time]{border:1px solid var(--line);background:var(--soft);border-radius:6px;padding:4px 8px}
+
+#routes{display:flex;flex-direction:column;gap:8px}
+.rc{display:grid;grid-template-columns:6px 1fr;gap:0 12px;text-align:left;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:10px 12px 10px 10px}
+.rc .sw{grid-row:1 / span 2;border-radius:3px}
+.rc .nm{font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.rc .st{display:flex;gap:14px;align-items:baseline;flex-wrap:wrap}
+.rc .st b{font-family:var(--disp);font-weight:700;font-size:22px;font-variant-numeric:tabular-nums}
+.rc .st small{color:var(--mute);font-size:12px}
+.rc .cf{grid-column:2;font-size:12px;color:var(--mute)}
+.rc[aria-pressed="true"]{border-color:var(--fg);box-shadow:inset 0 0 0 1px var(--fg)}
+.empty{color:var(--mute);font-size:13px;border:1px dashed var(--line);border-radius:8px;padding:12px}
+
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px}
+.facts div{min-width:0}
+.facts b{display:block;font-family:var(--disp);font-weight:700;font-size:26px;line-height:1.05;font-variant-numeric:tabular-nums}
+.facts span{font-size:12px;color:var(--mute)}
+.mix{display:flex;height:10px;border-radius:5px;overflow:hidden;background:var(--soft)}
+.mix i{display:block;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:6px;font-size:12px;color:var(--mute)}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.legend i{width:10px;height:10px;border-radius:2px;display:inline-block}
+.toggles{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;font-size:13px}
+.toggles label{display:flex;align-items:center;gap:6px;cursor:pointer}
+.toggles input{accent-color:var(--accent)}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
+details{font-size:12px;color:var(--mute);line-height:1.7}
+details summary{cursor:pointer;color:var(--fg);font-size:13px}
+details a{color:var(--accent)}
+ol.how{margin:0;padding-left:20px;font-size:13px;color:var(--mute)}
+
+#profile{position:relative;height:150px;background:var(--panel);border-top:1px solid var(--line)}
+#prof{display:block;width:100%;height:100%}
+#profhead{position:absolute;left:14px;top:8px;font-size:12px;color:var(--mute);pointer-events:none}
+#profhead b{color:var(--fg);font-family:var(--disp);font-size:16px}
+#busy{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:13px;box-shadow:0 2px 10px rgba(0,0,0,.12)}
+#attr{position:absolute;right:8px;bottom:158px;font-size:11px;color:var(--mute);background:var(--panel);opacity:.9;padding:1px 6px;border-radius:3px}
+#zoom{position:absolute;right:max(10px,env(safe-area-inset-right,0px));top:10px;display:flex;flex-direction:column;gap:4px}
+#zoom button{width:34px;height:34px;border:1px solid var(--line);background:var(--panel);border-radius:6px;font-size:18px;line-height:1}
+
+@media (max-width:760px){
+  #app{grid-template-columns:1fr;grid-template-rows:auto auto;height:auto}
+  html,body{height:auto}
+  #mapwrap{order:-1;height:62vh;min-height:380px}
+  #profile{height:120px}
+  #attr{bottom:128px}
+  #side{border-right:0;border-top:1px solid var(--line);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div id="app">
+  <aside id="side">
+    <div class="brand">
+      <h1>Kawazoi</h1>
+      <p>多摩川と多摩丘陵のサイクリングルート計画</p>
+    </div>
+
+    <section>
+      <p class="lbl">出発地</p>
+      <div class="chips" id="starts"></div>
+      <p class="hint">地図をクリックしても出発地を変えられる</p>
+    </section>
+
+    <section>
+      <p class="lbl">走りたい距離</p>
+      <div class="dist"><span class="big num" id="dval">25</span><span class="unit">km</span><span class="sub" id="dsub"></span></div>
+      <input id="dist" type="range" min="5" max="60" step="1" value="25" aria-label="走りたい距離(km)">
+      <div class="ticks"><span>5</span><span>20</span><span>40</span><span>60</span></div>
+      <div class="row" style="margin-top:10px"><label for="t0" style="font-size:13px">出発時刻</label><input id="t0" type="time" value="09:00"></div>
+    </section>
+
+    <section>
+      <p class="lbl" id="rtitle">ルート</p>
+      <div id="routes"><div class="empty">ルートを計算しています…</div></div>
+    </section>
+
+    <section id="detail">
+      <div class="facts">
+        <div><b id="fSpeed">–</b><span>平均巡航速度</span></div>
+        <div><b id="fSteep">–</b><span>最大勾配(150m区間)</span></div>
+        <div><b id="fHigh">–</b><span>最高地点</span></div>
+        <div><b id="fBack">–</b><span id="fBackL">帰着</span></div>
+        <div><b id="fSun">–</b><span>今日の日の入り</span></div>
+        <div><b id="fSig">–</b><span>通過する信号</span></div>
+      </div>
+      <div style="margin-top:14px">
+        <div class="mix" id="mix"></div>
+        <div class="legend" id="mixl"></div>
+      </div>
+    </section>
+
+    <section>
+      <p class="lbl">地図に表示</p>
+      <div class="toggles" id="layers"></div>
+    </section>
+
+    <section>
+      <p class="lbl">使い方</p>
+      <ol class="how">
+        <li>地図をクリックすると、そこが出発地になる</li>
+        <li>色の違う線をクリックすると、そのルートに切り替わる</li>
+        <li>標高グラフをなぞると、地図上の位置が分かる</li>
+      </ol>
+    </section>
+
+    <details>
+      <summary>地図データと所要時間について</summary>
+      <p>道路・自転車道・信号・お店などは <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>(ODbL、2026年12月12日に取得)。標高は国土地理院の標高タイル(DEM10B)から。範囲は二子玉川〜登戸〜調布〜稲城の約13km×9kmで、この外は走れない。</p>
+      <p>自転車で通れると明記された歩道・遊歩道だけを含めている。一方通行は自転車にも適用した(「自転車を除く」と登録された道は除外)。信号はOSMに登録された交差点の信号だけを数えるので、実際より少ないことがある。</p>
+      <p>所要時間は推定。平地を時速18km、上り1mごとに6秒、信号1つごとに25秒待つとして計算している。お店の営業時間や道の工事は反映していない。走る前に当日の状況を確かめてほしい。</p>
+    </details>
+  </aside>
+
+  <main id="mapwrap">
+    <div style="position:relative;min-height:0">
+      <canvas id="map" aria-label="ルート地図"></canvas>
+      <div id="zoom"><button id="zin" aria-label="拡大">+</button><button id="zout" aria-label="縮小">−</button></div>
+      <div id="busy" hidden>ルートを計算中…</div>
+    </div>
+    <div id="profile">
+      <canvas id="prof" aria-label="標高グラフ"></canvas>
+      <div id="profhead"></div>
+    </div>
+    <div id="attr">© OpenStreetMap contributors · 標高: 国土地理院</div>
+  </main>
+</div>
+
+<script type="application/json" id="data">/*DATA*/</script>
+<script>
+'use strict';
+// ====================================================================== data
+const D = JSON.parse(document.getElementById('data').textContent);
+const M = D.meta;
+const NN = D.n.length / 4, NE = D.e.length / 11;
+const nX = new Float32Array(NN), nY = new Float32Array(NN), nZ = new Float32Array(NN), nSig = new Uint8Array(NN);
+for (let i = 0; i < NN; i++){ nX[i] = D.n[i*4]; nY[i] = D.n[i*4+1]; nZ[i] = D.n[i*4+2] / 10; nSig[i] = D.n[i*4+3]; }
+const eA = new Int32Array(NE), eB = new Int32Array(NE), eC = new Uint8Array(NE), eDir = new Int8Array(NE),
+      eLen = new Float32Array(NE), eUp = new Float32Array(NE), eDown = new Float32Array(NE), eSig = new Uint8Array(NE),
+      eOff = new Int32Array(NE), eCnt = new Int32Array(NE), eName = new Int32Array(NE);
+for (let k = 0; k < NE; k++){
+  const o = k * 11, e = D.e;
+  eA[k] = e[o]; eB[k] = e[o+1]; eC[k] = e[o+2]; eDir[k] = e[o+3]; eLen[k] = e[o+4];
+  eUp[k] = e[o+5] / 10; eDown[k] = e[o+6] / 10; eSig[k] = e[o+7]; eOff[k] = e[o+8]; eCnt[k] = e[o+9]; eName[k] = e[o+10];
+}
+const G = D.g;
+
+// directed arcs (CSR)
+const CLS_F = [0.8, 0.92, 1.0, 1.55];     // prefer paths, avoid main roads
+const CLIMB_W = 9, SIG_W = 45;              // 1 m of climbing ~ 9 m flat; a signal ~ 45 m
+const deg = new Int32Array(NN + 1);
+for (let k = 0; k < NE; k++){ if (eDir[k] >= 0) deg[eA[k]]++; if (eDir[k] <= 0) deg[eB[k]]++; }
+const aStart = new Int32Array(NN + 1);
+for (let i = 0; i < NN; i++) aStart[i + 1] = aStart[i] + deg[i];
+const NA = aStart[NN];
+const aTo = new Int32Array(NA), aEdge = new Int32Array(NA), aFwd = new Uint8Array(NA), aCost = new Float32Array(NA);
+{ const fill = aStart.slice(0, NN);
+  for (let k = 0; k < NE; k++){
+    const base = eLen[k] * CLS_F[eC[k]] + eSig[k] * SIG_W;
+    if (eDir[k] >= 0){ const j = fill[eA[k]]++; aTo[j] = eB[k]; aEdge[j] = k; aFwd[j] = 1; aCost[j] = base + eUp[k] * CLIMB_W + nSig[eB[k]] * SIG_W; }
+    if (eDir[k] <= 0){ const j = fill[eB[k]]++; aTo[j] = eA[k]; aEdge[j] = k; aFwd[j] = 0; aCost[j] = base + eDown[k] * CLIMB_W + nSig[eA[k]] * SIG_W; }
+  } }
+
+// spatial index for snapping
+const CELL = 250, GW = Math.ceil(M.wm / CELL) + 1, GH = Math.ceil(M.hm / CELL) + 1;
+const grid = Array.from({ length: GW * GH }, () => []);
+for (let i = 0; i < NN; i++){ const gx = Math.min(GW - 1, Math.max(0, nX[i] / CELL | 0)), gy = Math.min(GH - 1, Math.max(0, nY[i] / CELL | 0)); grid[gy * GW + gx].push(i); }
+const undeg = new Uint8Array(NN);
+for (let k = 0; k < NE; k++){ undeg[eA[k]] = Math.min(255, undeg[eA[k]] + 1); undeg[eB[k]] = Math.min(255, undeg[eB[k]] + 1); }
+function nearest(x, y, minDeg){
+  const gx = Math.floor(x / CELL), gy = Math.floor(y / CELL);
+  let best = -1, bd = Infinity;
+  for (let r = 0; r < 12; r++){
+    for (let j = gy - r; j <= gy + r; j++) for (let i = gx - r; i <= gx + r; i++){
+      if (Math.max(Math.abs(i - gx), Math.abs(j - gy)) !== r || i < 0 || j < 0 || i >= GW || j >= GH) continue;
+      for (const n of grid[j * GW + i]){ if (minDeg && undeg[n] < minDeg) continue; const d = (nX[n] - x) ** 2 + (nY[n] - y) ** 2; if (d < bd){ bd = d; best = n; } }
+    }
+    if (best >= 0 && Math.sqrt(bd) < r * CELL) break;
+  }
+  return best;
+}
+const toXY = (lat, lon) => [(lon - M.W) * M.kx, (M.N - lat) * M.ky];
+
+// ====================================================================== A*
+const gS = new Float64Array(NN), came = new Int32Array(NN), stampA = new Int32Array(NN), closedA = new Int32Array(NN);
+let stamp = 0;
+let hN = new Int32Array(1024), hF = new Float64Array(1024), hLen = 0;
+function hPush(n, f){
+  if (hLen === hN.length){ const a = new Int32Array(hLen * 2), b = new Float64Array(hLen * 2); a.set(hN); b.set(hF); hN = a; hF = b; }
+  let i = hLen++;
+  while (i > 0){ const p = (i - 1) >> 1; if (hF[p] <= f) break; hN[i] = hN[p]; hF[i] = hF[p]; i = p; }
+  hN[i] = n; hF[i] = f;
+}
+function hPop(){
+  const top = hN[0], n = hN[--hLen], f = hF[hLen];
+  let i = 0;
+  for (;;){ let c = 2 * i + 1; if (c >= hLen) break; if (c + 1 < hLen && hF[c + 1] < hF[c]) c++; if (hF[c] >= f) break; hN[i] = hN[c]; hF[i] = hF[c]; i = c; }
+  hN[i] = n; hF[i] = f;
+  return top;
+}
+function astar(s, t, pen){
+  stamp++; hLen = 0;
+  const tx = nX[t], ty = nY[t], H = 0.8;
+  gS[s] = 0; stampA[s] = stamp; came[s] = -1;
+  hPush(s, Math.hypot(nX[s] - tx, nY[s] - ty) * H);
+  while (hLen){
+    const u = hPop();
+    if (closedA[u] === stamp) continue;
+    closedA[u] = stamp;
+    if (u === t) break;
+    const gu = gS[u];
+    for (let j = aStart[u], je = aStart[u + 1]; j < je; j++){
+      const v = aTo[j];
+      if (closedA[v] === stamp) continue;
+      const g = gu + aCost[j] * (pen ? pen[aEdge[j]] : 1);
+      if (stampA[v] !== stamp || g < gS[v]){
+        stampA[v] = stamp; gS[v] = g; came[v] = j;
+        hPush(v, g + Math.hypot(nX[v] - tx, nY[v] - ty) * H);
+      }
+    }
+  }
+  if (closedA[t] !== stamp) return null;
+  const arcs = [];
+  for (let v = t; v !== s; ){ const j = came[v]; arcs.push(j); v = aEdge[j] !== undefined ? (aFwd[j] ? eA[aEdge[j]] : eB[aEdge[j]]) : s; }
+  return arcs.reverse();
+}
+
+// ====================================================================== loops
+const SPEED = 18 / 3.6;        // m/s on the flat
+const CLIMB_S = 6;             // seconds per metre climbed
+const SIG_S = 25;              // seconds waiting per signal
+
+function routeFromArcs(arcs){
+  const pts = []; // x,y,z,cum
+  let cum = 0, up = 0, sig = 0; const mix = [0, 0, 0, 0]; const nameLen = new Map(); const edges = new Map();
+  const push = (x, y, z) => {
+    if (pts.length){ const p = pts[pts.length - 1]; cum += Math.hypot(x - p[0], y - p[1]); }
+    pts.push([x, y, z, cum]);
+  };
+  for (let q = 0; q < arcs.length; q++){
+    const j = arcs[q], k = aEdge[j], fwd = aFwd[j];
+    const a = fwd ? eA[k] : eB[k], b = fwd ? eB[k] : eA[k];
+    if (q === 0) push(nX[a], nY[a], nZ[a]);
+    const o = eOff[k], c = eCnt[k];
+    if (fwd) for (let i = 0; i < c; i++) push(G[(o + i) * 3], G[(o + i) * 3 + 1], G[(o + i) * 3 + 2] / 10);
+    else for (let i = c - 1; i >= 0; i--) push(G[(o + i) * 3], G[(o + i) * 3 + 1], G[(o + i) * 3 + 2] / 10);
+    push(nX[b], nY[b], nZ[b]);
+    up += fwd ? eUp[k] : eDown[k];
+    sig += eSig[k] + nSig[b];
+    mix[eC[k]] += eLen[k];
+    edges.set(k, (edges.get(k) || 0) + eLen[k]);
+    const nm = D.names[eName[k]]; if (nm) nameLen.set(nm, (nameLen.get(nm) || 0) + eLen[k]);
+  }
+  const len = cum;
+  // steepest 150 m: resample every 10 m
+  const prof = []; let pi = 0;
+  for (let d = 0; d <= len; d += 10){
+    while (pi < pts.length - 2 && pts[pi + 1][3] < d) pi++;
+    const p = pts[pi], q = pts[Math.min(pts.length - 1, pi + 1)], span = q[3] - p[3] || 1, f = Math.min(1, Math.max(0, (d - p[3]) / span));
+    prof.push(p[2] + (q[2] - p[2]) * f);
+  }
+  let steep = 0; for (let i = 0; i + 15 < prof.length; i++) steep = Math.max(steep, (prof[i + 15] - prof[i]) / 150);
+  let hi = -Infinity, lo = Infinity; for (const p of pts){ if (p[2] > hi) hi = p[2]; if (p[2] < lo) lo = p[2]; }
+  const moving = len / SPEED + up * CLIMB_S;
+  const total = moving + sig * SIG_S;
+  let name = '', bestL = 0; for (const [nm, l] of nameLen) if (l > bestL){ bestL = l; name = nm; }
+  return { arcs, pts, prof, len, up, sig, mix, steep, hi, lo, moving, total, edges, name };
+}
+
+function loopCandidate(s, theta, target){
+  let r = target / (3.15 * 1.3), best = null;
+  for (let it = 0; it < 4; it++){
+    const wps = [s];
+    for (const dth of [0, 1.22]){
+      const a = theta + dth;
+      let x = nX[s] + Math.cos(a) * r, y = nY[s] + Math.sin(a) * r;
+      x = Math.min(M.wm - 120, Math.max(120, x)); y = Math.min(M.hm - 120, Math.max(120, y));
+      wps.push(nearest(x, y, 3));
+    }
+    wps.push(s);
+    const pen = new Float32Array(NE).fill(1);
+    const arcs = [];
+    let ok = true;
+    for (let l = 0; l < 3; l++){
+      if (wps[l] === wps[l + 1]) continue;
+      const leg = astar(wps[l], wps[l + 1], pen);
+      if (!leg){ ok = false; break; }
+      for (const j of leg){
+        // drop out-and-back spurs: an arc that undoes the previous one cancels it
+        const last = arcs[arcs.length - 1];
+        if (last !== undefined && aEdge[last] === aEdge[j] && aFwd[last] !== aFwd[j]) arcs.pop();
+        else arcs.push(j);
+        pen[aEdge[j]] = 4;
+      }
+    }
+    if (!ok || !arcs.length) break;
+    const rt = routeFromArcs(arcs);
+    if (!best || Math.abs(rt.len - target) < Math.abs(best.len - target)) best = rt;
+    const err = rt.len / target;
+    if (Math.abs(err - 1) < 0.06) break;
+    r *= Math.min(1.8, Math.max(0.55, 1 / err));
+  }
+  return best;
+}
+function overlap(a, b){ let s = 0; for (const [k, l] of a.edges) if (b.edges.has(k)) s += l; return s / a.len; }
+
+function planLoops(s, target){
+  // aim the first bearing toward the middle of the data so loops have room
+  const toMid = Math.atan2(M.hm / 2 - nY[s], M.wm / 2 - nX[s]);
+  const cands = [];
+  for (let i = 0; i < 6; i++){
+    const rt = loopCandidate(s, toMid - 1.6 + i * (Math.PI / 3), target);
+    if (rt && rt.len > target * 0.45) cands.push(rt);
+  }
+  cands.sort((a, b) => Math.abs(a.len - target) - Math.abs(b.len - target));
+  const pick = [];
+  for (const c of cands){ if (pick.length < 3 && pick.every(p => overlap(c, p) < 0.55 && Math.abs(p.len - c.len) > 1)) pick.push(c); }
+  for (const c of cands){ if (pick.length < 3 && !pick.includes(c) && pick.every(p => Math.abs(p.len - c.len) > 1)) pick.push(c); }
+  return pick;
+}
+
+// ====================================================================== state
+const STARTS = [
+  ['二子玉川駅', 35.6116, 139.6268], ['登戸駅', 35.6206, 139.5700], ['狛江駅', 35.6321, 139.5772], ['京王多摩川駅', 35.6446, 139.5370],
+];
+let startNode = nearest(...toXY(STARTS[0][1], STARTS[0][2])), startLabel = STARTS[0][0];
+let routes = [], sel = 0, hoverD = -1;
+const layers = { shade: true, stn: true, cafe: false, water: false, wc: false, bike: false, view: false };
+const LAYER_DEF = [
+  ['shade', '陰影(坂)', null], ['stn', '駅', 'fg'], ['cafe', 'カフェ・パン屋', '#b8641e'], ['water', '水飲み場', '#2f86c9'],
+  ['wc', 'トイレ', '#7d5bbf'], ['bike', '自転車店', '#2e9b52'], ['view', '展望地・山頂', '#c23b5a'],
+];
+
+// ====================================================================== UI wiring
+const $ = id => document.getElementById(id);
+const startsEl = $('starts');
+STARTS.forEach(([nm, la, lo]) => {
+  const b = document.createElement('button'); b.textContent = nm.replace('駅', ''); b.type = 'button';
+  b.setAttribute('aria-pressed', nm === startLabel);
+  b.addEventListener('click', () => { startNode = nearest(...toXY(la, lo)); startLabel = nm; syncStarts(); replan(); centerOn(nX[startNode], nY[startNode]); });
+  startsEl.appendChild(b);
+});
+function syncStarts(){ [...startsEl.children].forEach((b, i) => b.setAttribute('aria-pressed', STARTS[i][0] === startLabel)); }
+const layersEl = $('layers');
+LAYER_DEF.forEach(([key, label, color]) => {
+  const l = document.createElement('label');
+  const cb = document.createElement('input'); cb.type = 'checkbox'; cb.id = 'ly-' + key; cb.checked = layers[key];
+  cb.addEventListener('change', () => { layers[key] = cb.checked; draw(); });
+  l.appendChild(cb);
+  if (color){ const d = document.createElement('span'); d.className = 'dot'; d.style.background = color === 'fg' ? 'var(--fg)' : color; l.appendChild(d); }
+  l.appendChild(document.createTextNode(label));
+  layersEl.appendChild(l);
+});
+const distEl = $('dist');
+distEl.addEventListener('input', () => { updateDistLabel(); });
+distEl.addEventListener('change', replan);
+$('t0').addEventListener('change', renderPanel);
+function updateDistLabel(){
+  const km = +distEl.value; $('dval').textContent = km;
+  $('dsub').textContent = '坂と信号を除くと 約' + fmtDur(km * 1000 / SPEED);
+}
+const fmtDur = s => { const m = Math.round(s / 60); return (m >= 60 ? Math.floor(m / 60) + '時間' : '') + (m % 60) + '分'; };
+const hhmm = s => { const m = Math.round(s / 60); return Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0'); };
+
+let planTimer = 0;
+function replan(){
+  $('busy').hidden = false;
+  clearTimeout(planTimer);
+  planTimer = setTimeout(() => {
+    const t0 = performance.now();
+    routes = planLoops(startNode, +distEl.value * 1000);
+    sel = 0; hoverD = -1;
+    $('busy').hidden = true;
+    renderPanel(); draw(); drawProfile();
+    console.debug('planned in', Math.round(performance.now() - t0), 'ms');
+  }, 30);
+}
+
+function renderPanel(){
+  $('rtitle').textContent = startLabel + ' から ' + routes.length + ' つのルート';
+  const box = $('routes'); box.textContent = '';
+  if (!routes.length){
+    const e = document.createElement('div'); e.className = 'empty';
+    e.textContent = 'この距離ではループを作れなかった。距離を変えるか、出発地を範囲の中ほどに移してみて。';
+    box.appendChild(e);
+  }
+  routes.forEach((r, i) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'rc'; b.setAttribute('aria-pressed', i === sel);
+    const sw = document.createElement('span'); sw.className = 'sw'; sw.style.background = `var(--r${i})`;
+    const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = (r.name ? r.name + 'を通る' : '') + 'ループ ' + 'ABC'[i];
+    const st = document.createElement('span'); st.className = 'st';
+    st.innerHTML = `<span><b>${(r.len / 1000).toFixed(1)}</b> <small>km</small></span><span><b>${Math.round(r.up)}</b> <small>m 上る</small></span><span><b>${hhmm(r.total)}</b> <small>かかる</small></span>`;
+    const cf = document.createElement('span'); cf.className = 'cf'; cf.textContent = '車道を走らない区間 ' + Math.round(r.mix[0] / r.len * 100) + '%';
+    b.append(sw, nm, st, cf);
+    b.addEventListener('click', () => { sel = i; hoverD = -1; renderPanel(); draw(); drawProfile(); });
+    box.appendChild(b);
+  });
+  const r = routes[sel];
+  const set = (id, v) => $(id).textContent = v;
+  if (!r){ ['fSpeed', 'fSteep', 'fHigh', 'fBack', 'fSig'].forEach(id => set(id, '–')); $('mix').textContent = ''; $('mixl').textContent = ''; set('fSun', sunsetText()); return; }
+  set('fSpeed', (r.len / r.moving * 3.6).toFixed(1) + ' km/h');
+  set('fSteep', Math.round(r.steep * 100) + '%');
+  set('fHigh', Math.round(r.hi) + ' m');
+  const [h, m] = ($('t0').value || '09:00').split(':').map(Number);
+  const back = h * 3600 + m * 60 + r.total;
+  set('fBack', hhmm(back)); $('fBackL').textContent = ($('t0').value || '09:00') + ' に出て帰着';
+  set('fSun', sunsetText());
+  set('fSig', r.sig + ' か所');
+  const names = ['自転車道', '自転車レーン', '住宅街の道', '幹線道路'], cols = ['var(--path)', 'var(--lane)', 'var(--quiet-case)', 'var(--road)'];
+  const mix = $('mix'), ml = $('mixl'); mix.textContent = ''; ml.textContent = '';
+  const tot = r.mix.reduce((a, b) => a + b, 0) || 1;
+  r.mix.forEach((v, i) => {
+    if (v <= 0) return;
+    const pc = Math.round(v / tot * 100);
+    const seg = document.createElement('i'); seg.style.width = (v / tot * 100) + '%'; seg.style.background = cols[i]; mix.appendChild(seg);
+    const lg = document.createElement('span'); const sq = document.createElement('i'); sq.style.background = cols[i]; lg.append(sq, document.createTextNode(names[i] + ' ' + pc + '%')); ml.appendChild(lg);
+  });
+}
+
+// sunset for the middle of the area, today, in JST
+function sunsetText(){
+  const lat = (M.S + M.N) / 2 * Math.PI / 180, lon = (M.W + M.E) / 2;
+  const now = new Date(), jstDate = new Date(now.getTime() + 9 * 3600e3);
+  const jd = Date.UTC(jstDate.getUTCFullYear(), jstDate.getUTCMonth(), jstDate.getUTCDate()) / 86400000 + 2440587.5;
+  const n = Math.round(jd - 2451545.0 + 0.0008);
+  const Js = n - lon / 360, rad = Math.PI / 180;
+  const Mm = (357.5291 + 0.98560028 * Js) % 360;
+  const C = 1.9148 * Math.sin(Mm * rad) + 0.02 * Math.sin(2 * Mm * rad) + 0.0003 * Math.sin(3 * Mm * rad);
+  const lam = (Mm + C + 180 + 102.9372) % 360;
+  const Jt = 2451545.0 + Js + 0.0053 * Math.sin(Mm * rad) - 0.0069 * Math.sin(2 * lam * rad);
+  const dec = Math.asin(Math.sin(lam * rad) * Math.sin(23.44 * rad));
+  const cw = (Math.sin(-0.833 * rad) - Math.sin(lat) * Math.sin(dec)) / (Math.cos(lat) * Math.cos(dec));
+  const Jset = Jt + Math.acos(cw) / (2 * Math.PI);
+  const t = new Date((Jset - 2440587.5) * 86400000);
+  return t.toLocaleTimeString('ja-JP', { timeZone: 'Asia/Tokyo', hour: '2-digit', minute: '2-digit' });
+}
+
+// ====================================================================== map
+const cv = $('map'), ctx = cv.getContext('2d');
+let dpr = 1, CW = 0, CH = 0;
+const view = { s: 0.05, x0: 0, y0: 0 };
+let fitS = 0.05;
+function tok(name){ return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+
+// static paths in world metres
+const classPaths = [new Path2D(), new Path2D(), new Path2D(), new Path2D()];
+for (let k = 0; k < NE; k++){
+  const p = classPaths[eC[k]], o = eOff[k], c = eCnt[k];
+  p.moveTo(nX[eA[k]], nY[eA[k]]);
+  for (let i = 0; i < c; i++) p.lineTo(G[(o + i) * 3], G[(o + i) * 3 + 1]);
+  p.lineTo(nX[eB[k]], nY[eB[k]]);
+}
+const waterPath = new Path2D();
+for (const ring of D.water){
+  let pts = ring; if (pts.length && pts[0][0] === -1) pts = pts.slice(1);
+  if (pts.length < 3) continue;
+  waterPath.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) waterPath.lineTo(pts[i][0], pts[i][1]);
+  waterPath.closePath();
+}
+
+// hillshade: R = darkness, G = light; split into two alpha layers once
+let shadeDark = null, shadeLight = null, shadeW = 0, shadeH = 0;
+const shadeImg = new Image();
+shadeImg.onload = () => {
+  shadeW = shadeImg.width; shadeH = shadeImg.height;
+  const c = document.createElement('canvas'); c.width = shadeW; c.height = shadeH;
+  const x = c.getContext('2d'); x.drawImage(shadeImg, 0, 0);
+  const src = x.getImageData(0, 0, shadeW, shadeH).data;
+  const mk = (ch, rgb) => { const o = document.createElement('canvas'); o.width = shadeW; o.height = shadeH;
+    const ox = o.getContext('2d'), im = ox.createImageData(shadeW, shadeH), d = im.data;
+    for (let i = 0; i < d.length; i += 4){ d[i] = rgb[0]; d[i+1] = rgb[1]; d[i+2] = rgb[2]; d[i+3] = src[i + ch]; }
+    ox.putImageData(im, 0, 0); return o; };
+  shadeDark = mk(0, [20, 30, 26]); shadeLight = mk(1, [255, 255, 250]);
+  draw();
+};
+shadeImg.src = D.shade;
+
+function resize(){
+  dpr = Math.min(devicePixelRatio || 1, 2);
+  const r = cv.getBoundingClientRect();
+  const fresh = CW === 0;
+  CW = Math.max(1, r.width); CH = Math.max(1, r.height);
+  cv.width = Math.round(CW * dpr); cv.height = Math.round(CH * dpr);
+  fitS = Math.min(CW / M.wm, CH / M.hm) * 0.96;
+  if (fresh){ view.s = fitS; view.x0 = M.wm / 2 - CW / 2 / view.s; view.y0 = M.hm / 2 - CH / 2 / view.s; }
+  draw();
+}
+function centerOn(x, y){
+  view.s = Math.max(view.s, fitS * 1.4);
+  view.x0 = x - CW / 2 / view.s; view.y0 = y - CH / 2 / view.s; draw();
+}
+function zoomAt(f, sx, sy){
+  const ns = Math.min(8, Math.max(fitS * 0.7, view.s * f));
+  const wx = view.x0 + sx / view.s, wy = view.y0 + sy / view.s;
+  view.s = ns; view.x0 = wx - sx / ns; view.y0 = wy - sy / ns; draw();
+}
+const sxOf = x => (x - view.x0) * view.s, syOf = y => (y - view.y0) * view.s;
+
+let raf = 0;
+function draw(){ if (!raf) raf = requestAnimationFrame(() => { raf = 0; paint(); }); }
+function paint(){
+  const s = view.s;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = tok('--land'); ctx.fillRect(0, 0, CW, CH);
+  ctx.setTransform(dpr * s, 0, 0, dpr * s, -view.x0 * s * dpr, -view.y0 * s * dpr);
+  // outside the data area
+  ctx.fillStyle = tok('--bg'); ctx.globalAlpha = 0.6;
+  ctx.fillRect(-1e5, -1e5, 2e5 + M.wm, 1e5); ctx.fillRect(-1e5, M.hm, 2e5 + M.wm, 1e5);
+  ctx.fillRect(-1e5, 0, 1e5, M.hm); ctx.fillRect(M.wm, 0, 1e5, M.hm);
+  ctx.globalAlpha = 1;
+  if (layers.shade && shadeDark){
+    ctx.imageSmoothingEnabled = true;
+    ctx.globalAlpha = +tok('--shade-dark') || 0.4; ctx.drawImage(shadeDark, 0, 0, shadeW * M.px, shadeH * M.px);
+    ctx.globalAlpha = +tok('--shade-light') || 0.3; ctx.drawImage(shadeLight, 0, 0, shadeW * M.px, shadeH * M.px);
+    ctx.globalAlpha = 1;
+  }
+  ctx.fillStyle = tok('--water'); ctx.fill(waterPath, 'evenodd');
+
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const px = v => v / s;
+  const wQuiet = Math.min(4, Math.max(0.5, s * 7)), wRoad = Math.min(6, Math.max(1, s * 11)), wPath = Math.min(4.5, Math.max(1.4, s * 8));
+  if (s > 0.25){ ctx.strokeStyle = tok('--quiet-case'); ctx.lineWidth = px(wQuiet + 1.5); ctx.stroke(classPaths[2]); }
+  ctx.strokeStyle = s > 0.25 ? tok('--quiet') : tok('--quiet-case'); ctx.lineWidth = px(wQuiet); ctx.stroke(classPaths[2]);
+  ctx.strokeStyle = tok('--road'); ctx.lineWidth = px(wRoad); ctx.stroke(classPaths[3]);
+  ctx.strokeStyle = tok('--lane'); ctx.lineWidth = px(wRoad); ctx.stroke(classPaths[1]);
+  ctx.strokeStyle = tok('--path'); ctx.lineWidth = px(wPath); ctx.stroke(classPaths[0]);
+
+  // routes: others first, selected on top
+  const order = routes.map((_, i) => i).filter(i => i !== sel); if (routes[sel]) order.push(sel);
+  for (const i of order){
+    const r = routes[i], on = i === sel;
+    const p = new Path2D(); r.pts.forEach((q, k) => k ? p.lineTo(q[0], q[1]) : p.moveTo(q[0], q[1]));
+    ctx.globalAlpha = on ? 1 : 0.6;
+    ctx.strokeStyle = tok('--case'); ctx.lineWidth = px(on ? 9 : 6); ctx.stroke(p);
+    ctx.strokeStyle = tok('--r' + i); ctx.lineWidth = px(on ? 5 : 3.5); ctx.stroke(p);
+  }
+  ctx.globalAlpha = 1;
+
+  // back to screen space for markers
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  // direction chevrons on the selected route
+  const r = routes[sel];
+  if (r){
+    ctx.fillStyle = tok('--case');
+    const step = Math.max(400, 60 / s);
+    let next = step, k = 1;
+    for (let d = step; d < r.len - step / 2; d += step){
+      while (k < r.pts.length - 1 && r.pts[k][3] < d) k++;
+      const a = r.pts[k - 1], b = r.pts[k], ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
+      const t = (d - a[3]) / ((b[3] - a[3]) || 1), x = sxOf(a[0] + (b[0] - a[0]) * t), y = syOf(a[1] + (b[1] - a[1]) * t);
+      ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+      ctx.beginPath(); ctx.moveTo(3, 0); ctx.lineTo(-2.5, -3); ctx.lineTo(-2.5, 3); ctx.closePath(); ctx.fill(); ctx.restore();
+    }
+  }
+  // POIs
+  const pc = { cafe: '#b8641e', water: '#2f86c9', wc: '#7d5bbf', bike: '#2e9b52', view: '#c23b5a' };
+  ctx.font = '600 11px ' + tok('--body');
+  for (const [kind, x, y, name] of D.poi){
+    if (!layers[kind]) continue;
+    const X = sxOf(x), Y = syOf(y);
+    if (X < -20 || Y < -20 || X > CW + 20 || Y > CH + 20) continue;
+    if (kind === 'stn'){
+      ctx.fillStyle = tok('--fg'); ctx.strokeStyle = tok('--panel'); ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.rect(X - 3.5, Y - 3.5, 7, 7); ctx.fill(); ctx.stroke();
+      if (s > 0.09 && name){ ctx.lineWidth = 3; ctx.strokeText(name, X + 7, Y + 4); ctx.fillText(name, X + 7, Y + 4); }
+    } else {
+      ctx.fillStyle = pc[kind]; ctx.strokeStyle = tok('--panel'); ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(X, Y, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      if (s > 0.6 && name){ ctx.fillStyle = tok('--fg'); ctx.lineWidth = 3; ctx.strokeText(name, X + 7, Y + 4); ctx.fillText(name, X + 7, Y + 4); }
+    }
+  }
+  // start
+  { const X = sxOf(nX[startNode]), Y = syOf(nY[startNode]);
+    ctx.fillStyle = tok('--fg'); ctx.strokeStyle = tok('--panel'); ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(X, Y, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = tok('--panel'); ctx.font = '700 14px ' + tok('--disp'); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('S', X, Y + 0.5); ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic'; }
+  // hover marker from the profile
+  if (r && hoverD >= 0){
+    const p = pointAt(r, hoverD);
+    ctx.fillStyle = tok('--r' + sel); ctx.strokeStyle = tok('--panel'); ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(sxOf(p[0]), syOf(p[1]), 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  }
+  // scale bar
+  { const target = 120 / s, pow = Math.pow(10, Math.floor(Math.log10(target))), nice = [1, 2, 5].map(m => m * pow).filter(v => v <= target).pop() || pow;
+    const w = nice * s, x = 12, y = CH - 14;
+    ctx.strokeStyle = tok('--fg'); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, y - 5); ctx.lineTo(x, y); ctx.lineTo(x + w, y); ctx.lineTo(x + w, y - 5); ctx.stroke();
+    ctx.fillStyle = tok('--fg'); ctx.font = '600 12px ' + tok('--disp');
+    ctx.fillText(nice >= 1000 ? nice / 1000 + ' km' : nice + ' m', x + 4, y - 6); }
+}
+function pointAt(r, d){
+  let lo = 0, hi = r.pts.length - 1;
+  while (hi - lo > 1){ const m = (lo + hi) >> 1; if (r.pts[m][3] < d) lo = m; else hi = m; }
+  const a = r.pts[lo], b = r.pts[hi], t = Math.min(1, Math.max(0, (d - a[3]) / ((b[3] - a[3]) || 1)));
+  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+}
+
+// pan / zoom / click
+const ptrs = new Map(); let downAt = null, pinch0 = null;
+cv.addEventListener('pointerdown', e => {
+  cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
+  if (ptrs.size === 1){ downAt = { x: e.offsetX, y: e.offsetY, t: performance.now(), moved: false }; cv.classList.add('drag'); }
+  if (ptrs.size === 2){ const [a, b] = [...ptrs.values()]; pinch0 = { d: Math.hypot(a.x - b.x, a.y - b.y), s: view.s }; if (downAt) downAt.moved = true; }
+});
+cv.addEventListener('pointermove', e => {
+  const p = ptrs.get(e.pointerId); if (!p) return;
+  const dx = e.offsetX - p.x, dy = e.offsetY - p.y; p.x = e.offsetX; p.y = e.offsetY;
+  if (ptrs.size === 1){
+    if (downAt && Math.hypot(e.offsetX - downAt.x, e.offsetY - downAt.y) > 5) downAt.moved = true;
+    if (downAt && downAt.moved){ view.x0 -= dx / view.s; view.y0 -= dy / view.s; draw(); }
+  } else if (ptrs.size === 2 && pinch0){
+    const [a, b] = [...ptrs.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y);
+    zoomAt(pinch0.s * d / pinch0.d / view.s, (a.x + b.x) / 2, (a.y + b.y) / 2);
+  }
+});
+const endPtr = e => {
+  const had = ptrs.has(e.pointerId); ptrs.delete(e.pointerId);
+  if (ptrs.size < 2) pinch0 = null;
+  if (ptrs.size === 0){ cv.classList.remove('drag'); if (had && downAt && !downAt.moved && e.type === 'pointerup') clickMap(e.offsetX, e.offsetY); downAt = null; }
+};
+cv.addEventListener('pointerup', endPtr); cv.addEventListener('pointercancel', endPtr);
+cv.addEventListener('wheel', e => { e.preventDefault(); zoomAt(Math.exp(-e.deltaY * 0.0015), e.offsetX, e.offsetY); }, { passive: false });
+$('zin').addEventListener('click', () => zoomAt(1.5, CW / 2, CH / 2));
+$('zout').addEventListener('click', () => zoomAt(1 / 1.5, CW / 2, CH / 2));
+
+function clickMap(sx, sy){
+  // a route line near the click selects it
+  let best = -1, bd = 12;
+  routes.forEach((r, i) => {
+    for (let k = 1; k < r.pts.length; k++){
+      const ax = sxOf(r.pts[k-1][0]), ay = syOf(r.pts[k-1][1]), bx = sxOf(r.pts[k][0]), by = syOf(r.pts[k][1]);
+      const vx = bx - ax, vy = by - ay, L = vx * vx + vy * vy || 1, t = Math.max(0, Math.min(1, ((sx - ax) * vx + (sy - ay) * vy) / L));
+      const d = Math.hypot(ax + vx * t - sx, ay + vy * t - sy);
+      if (d < bd && i !== sel){ bd = d; best = i; }
+    }
+  });
+  if (best >= 0){ sel = best; hoverD = -1; renderPanel(); draw(); drawProfile(); return; }
+  const wx = view.x0 + sx / view.s, wy = view.y0 + sy / view.s;
+  if (wx < 0 || wy < 0 || wx > M.wm || wy > M.hm) return;
+  const n = nearest(wx, wy); if (n < 0) return;
+  startNode = n; startLabel = '選んだ地点'; syncStarts(); replan();
+}
+
+// ====================================================================== elevation profile
+const pc2 = $('prof'), pctx = pc2.getContext('2d');
+let PW = 0, PH = 0;
+function resizeProf(){ const r = pc2.getBoundingClientRect(); PW = r.width; PH = r.height; pc2.width = Math.round(PW * dpr); pc2.height = Math.round(PH * dpr); drawProfile(); }
+const PAD = { l: 44, r: 14, t: 34, b: 22 };
+function drawProfile(){
+  const c = pctx; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, PW, PH);
+  const r = routes[sel], head = $('profhead');
+  if (!r){ head.textContent = ''; return; }
+  head.innerHTML = `標高 <b>${(r.len / 1000).toFixed(1)} km</b> · 上り ${Math.round(r.up)} m · ${Math.round(r.lo)}〜${Math.round(r.hi)} m`;
+  const lo = Math.floor((r.lo - 5) / 10) * 10, hi = Math.max(lo + 40, Math.ceil((r.hi + 5) / 10) * 10);
+  const X = d => PAD.l + d / r.len * (PW - PAD.l - PAD.r), Y = z => PH - PAD.b - (z - lo) / (hi - lo) * (PH - PAD.t - PAD.b);
+  // grid
+  c.strokeStyle = tok('--line'); c.lineWidth = 1; c.fillStyle = tok('--mute'); c.font = '500 11px ' + tok('--disp');
+  const zs = (hi - lo) > 120 ? 50 : (hi - lo) > 60 ? 20 : 10;
+  for (let z = Math.ceil(lo / zs) * zs; z <= hi; z += zs){ c.beginPath(); c.moveTo(PAD.l, Y(z) + .5); c.lineTo(PW - PAD.r, Y(z) + .5); c.stroke(); c.fillText(z + ' m', 6, Y(z) + 4); }
+  const km = r.len / 1000, ks = km > 40 ? 10 : km > 15 ? 5 : 2;
+  for (let k = ks; k < km; k += ks){ c.fillText(k + ' km', X(k * 1000) - 10, PH - 6); }
+  // area
+  const col = tok('--r' + sel);
+  c.beginPath(); c.moveTo(X(0), Y(lo));
+  r.prof.forEach((z, i) => c.lineTo(X(i * 10), Y(z)));
+  c.lineTo(X(r.len), Y(lo)); c.closePath();
+  c.globalAlpha = 0.18; c.fillStyle = col; c.fill(); c.globalAlpha = 1;
+  c.beginPath(); r.prof.forEach((z, i) => i ? c.lineTo(X(i * 10), Y(z)) : c.moveTo(X(0), Y(z)));
+  c.strokeStyle = col; c.lineWidth = 2; c.stroke();
+  // high point
+  let hiI = 0; r.prof.forEach((z, i) => { if (z > r.prof[hiI]) hiI = i; });
+  c.fillStyle = col; c.beginPath(); c.arc(X(hiI * 10), Y(r.prof[hiI]), 3.5, 0, Math.PI * 2); c.fill();
+  if (hoverD >= 0){
+    const i = Math.min(r.prof.length - 1, Math.round(hoverD / 10)), z = r.prof[i];
+    const gr = i + 5 < r.prof.length ? (r.prof[i + 5] - r.prof[Math.max(0, i - 5)]) / 100 : 0;
+    c.strokeStyle = tok('--fg'); c.lineWidth = 1; c.beginPath(); c.moveTo(X(hoverD) + .5, PAD.t - 6); c.lineTo(X(hoverD) + .5, PH - PAD.b); c.stroke();
+    c.fillStyle = tok('--fg'); c.font = '600 12px ' + tok('--disp');
+    const txt = `${(hoverD / 1000).toFixed(1)} km · ${Math.round(z)} m · ${gr >= 0 ? '+' : ''}${Math.round(gr * 100)}%`;
+    const tw = c.measureText(txt).width, tx = Math.min(PW - PAD.r - tw, Math.max(PAD.l, X(hoverD) + 6));
+    c.fillText(txt, tx, PAD.t - 10);
+  }
+}
+const profMove = e => {
+  const r = routes[sel]; if (!r) return;
+  const rect = pc2.getBoundingClientRect(), x = e.clientX - rect.left;
+  const d = (x - PAD.l) / (PW - PAD.l - PAD.r) * r.len;
+  hoverD = d >= 0 && d <= r.len ? d : -1; drawProfile(); draw();
+};
+pc2.addEventListener('pointermove', profMove); pc2.addEventListener('pointerdown', profMove);
+pc2.addEventListener('pointerleave', () => { hoverD = -1; drawProfile(); draw(); });
+
+// ====================================================================== boot
+addEventListener('resize', () => { resize(); resizeProf(); });
+if (window.ResizeObserver){ new ResizeObserver(() => { resize(); resizeProf(); }).observe(cv); }
+matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => { draw(); drawProfile(); });
+new MutationObserver(() => { draw(); drawProfile(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { draw(); drawProfile(); });
+updateDistLabel();
+resize(); resizeProf();
+renderPanel();
+replan();
+</script>

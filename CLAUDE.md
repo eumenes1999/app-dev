@@ -18,6 +18,10 @@
 - `アプリ開発 MEO集客ダッシュボード/` — Supabase使用（`meo_reports`テーブル）。MEOレポート風のダミー月次指標を入力し、D3.jsで折れ線・棒グラフを可視化する練習アプリ
 - `アプリ開発 リアルタイム付箋ボード/` — Supabase使用（`sticky_notes`テーブル、Realtime、Edge Functions）。全員で同じボードを共同編集する付箋アプリ。Postgres Changes/Presence/Broadcastの3機能を練習目的で使い分けている。他アプリと異なり`auth.uid() = user_id`のプライベート分離ではなく、認証済みなら誰でも全ノートを編集できる共有ボード型のRLS。「AIで要約」機能はSupabase Edge Function(`supabase/functions/summarize-notes/`)経由でClaude API(`claude-haiku-4-5`)を呼ぶ構成(APIキーはEdge Function側のシークレット、クライアントには置かない)
 - `アプリ開発 バーチャルオフィス/` — バックエンドなし。自動化ジョブやAIタスクを社員に見立て、`status.json`の状態をピクセルアートのオフィスに表示する。`fetch`を使うため`index.html`の直開きでは動かず、`起動.command`(127.0.0.1のローカルサーバー)から開く。同じファイルをCursor拡張としても使い、コマンド「SV2: ダッシュボードを開く」で開ける(このフォルダの`package.json`は拡張の定義で、npm依存はない)。`インストール.command`は`~/Applications/SV2 Office.app`(pywebviewのメニューバー常駐アプリ、社員と話せる)を作る。ダウンロード内はmacOSの保護でアプリから読めないため、実データと環境は`~/.sv2-office/`に置く
+- `アプリ開発 ラリーゲーム/` — バックエンドなし。見下ろし型のラリーゲーム(Canvas 2D、コースは固定シード生成)。ベストタイムはlocalStorage。2026-12-12作成、ゴールまでの通し確認はまだ
+- `アプリ開発 侵食ラボ/` — バックエンドなし。WebGL2(EXT_color_buffer_float必須)で512×512格子の水流・侵食・堆積・崩落・地層の硬さ・植生をGPU計算する地形シミュレーター。仮想パイプ法(Mei et al. 2007)。氷河・溶岩・地下水・共有リンクは未実装。2026-12-12作成
+- `アプリ開発 サイクルプランナー/` — バックエンドなし。「Kawazoi」。多摩川中流〜多摩丘陵(二子玉川〜登戸〜調布〜稲城、約13km×9km)の実データで、出発地と距離から周回ルートを3本出す(A*、Canvas描画)。道路・信号・POI・水面はOSM(Overpass、2026-12-12取得、ODbL表記必須)、標高は国土地理院DEM10B。`src/app.html`が画面のソース、`scripts/build.py`が生データ(osm.json・pois.json・dem/、容量が大きいので保存していない。Overpassから取り直す)から`data/data.json`を作り、`scripts/pack.py`が埋め込んで`index.html`を出す。アーティファクト版あり。2026-12-12作成
+- `アプリ開発 本棚/` — アーティファクト専用(https://claude.ai/artifact/WZDfqDgcJYoLydVrKBYpry)。`artifact.html`がソースで、ローカルで直接開いてもNotionにはつながらない。アーティファクトの`mcp`機能で、開いた人のNotion接続を使ってNotion DB「全読書管理 + 読書感想まとめ」(data source `5464372e-…`)を読み込み、背表紙/表紙の本棚に並べる。ステータス・評価・図書館フラグの書き戻しと、本の追加(既定テンプレート使用)ができる。本の画像は外部サーバー上にあって読み込めないので、表紙は自動生成。2026-12-12作成
 - `css-motion-gallery/` — CSSモーション（フェードイン・バウンス・スピナー等20種）の一覧・可視化サイト。バックエンドなし。CSSナレッジ扱いのため実体はこのフォルダ配下ではなく `01_マーケティング/ナレッジ/CSSナレッジ/css-motion-gallery/`（2026-08-02作成）
 
 ## Supabase運用ルール（無料枠前提）

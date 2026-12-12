@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Dustline Rally</title>
+<style>
+  :root{
+    --ink:#11131a; --paper:#f3f0e6; --hot:#ff5a1f; --sun:#ffd23f; --mute:#9ba1ae; --line:rgba(255,255,255,.18);
+    --disp:'Saira Extra Condensed','Barlow Condensed','Arial Narrow',Impact,sans-serif;
+    --gl:max(14px,env(safe-area-inset-left,0px)); --gr:max(14px,env(safe-area-inset-right,0px));
+    --st:env(safe-area-inset-top,0px); --sb:env(safe-area-inset-bottom,0px);
+    color-scheme:dark;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;background:var(--ink);color:var(--paper);font-family:system-ui,sans-serif;overflow:hidden;
+    overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+  #stage{position:fixed;inset:0;touch-action:none}
+  canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges;display:block}
+  button{font:inherit;color:inherit;background:none;border:0;margin:0;padding:0;cursor:pointer;touch-action:none}
+  button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+
+  /* HUD */
+  #hud{position:absolute;inset:0;pointer-events:none;font-family:var(--disp);text-transform:uppercase}
+  .tl{position:absolute;top:calc(10px + var(--st));left:var(--gl)}
+  .tl .title{font-weight:900;font-size:22px;letter-spacing:.02em;transform:skewX(-9deg);text-shadow:0 2px 0 rgba(0,0,0,.4)}
+  .tl .ss{display:inline-block;margin-top:4px;background:var(--paper);color:#15171c;font-weight:900;font-size:16px;padding:1px 8px;border-radius:2px}
+  .tc{position:absolute;top:calc(8px + var(--st));left:50%;transform:translateX(-50%);text-align:center}
+  #time{font-weight:800;font-size:40px;line-height:1;font-variant-numeric:tabular-nums;text-shadow:0 2px 0 rgba(0,0,0,.45)}
+  #best{font-size:14px;color:var(--mute);letter-spacing:.06em;font-weight:600}
+  .tr{position:absolute;top:calc(8px + var(--st));right:var(--gr);display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+  .spd{display:flex;align-items:baseline;gap:6px;text-shadow:0 2px 0 rgba(0,0,0,.45)}
+  #gear{font-weight:900;font-size:26px;color:var(--sun);min-width:18px;text-align:right}
+  #kmh{font-weight:800;font-size:44px;line-height:1;font-variant-numeric:tabular-nums}
+  .spd small{font-size:15px;color:var(--mute);font-weight:600}
+  #bar{width:150px;height:6px;background:rgba(255,255,255,.15);border-radius:3px;overflow:hidden}
+  #bar i{display:block;height:100%;width:0;background:var(--hot)}
+  #reset{pointer-events:auto;font-weight:800;font-size:18px;letter-spacing:.04em;padding:6px 14px;min-height:36px;border:2px solid var(--line);border-radius:4px;background:rgba(17,19,26,.7)}
+  #reset:active{filter:brightness(1.4)}
+  #wrong{position:absolute;top:30%;left:50%;transform:translateX(-50%);background:#ff3b30;color:#fff;font-weight:900;font-size:34px;
+    padding:4px 20px;border-radius:3px;letter-spacing:.06em;display:none;animation:blink .5s steps(2) infinite}
+  @keyframes blink{50%{opacity:.35}}
+  #prog{position:absolute;left:50%;transform:translateX(-50%);top:calc(58px + var(--st));width:min(220px,40vw);height:4px;background:rgba(255,255,255,.15);border-radius:2px;overflow:hidden}
+  #prog i{display:block;height:100%;width:0;background:var(--sun)}
+
+  /* controls */
+  #ctl{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;align-items:flex-end;
+    padding:0 var(--gr) calc(12px + var(--sb)) var(--gl);pointer-events:none}
+  .grp{display:flex;gap:10px;pointer-events:auto}
+  .pad{width:76px;height:76px;border-radius:8px;border:2px solid var(--line);background:rgba(17,19,26,.55);
+    font-family:var(--disp);font-weight:800;font-size:18px;text-transform:uppercase;display:grid;place-items:center;text-align:center;line-height:1}
+  .pad.on{background:rgba(255,90,31,.6);border-color:var(--hot)}
+  .pad.gas{width:92px;height:92px;font-size:24px}
+  @media (hover:hover) and (pointer:fine){ .pad{opacity:.55} }
+
+  /* overlays */
+  .ov{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(13,15,21,.6);pointer-events:auto}
+  .ov.show{display:flex}
+  .card{background:var(--paper);color:#15171c;padding:22px 30px;border-radius:4px;text-align:center;font-family:var(--disp);text-transform:uppercase;min-width:240px}
+  .card h2{margin:0;font-weight:900;font-size:40px;line-height:1}
+  .card .big{font-weight:800;font-size:56px;font-variant-numeric:tabular-nums;line-height:1.1}
+  .card p{margin:4px 0;font-size:18px;font-weight:600;letter-spacing:.04em}
+  .card button{margin-top:12px;background:var(--hot);color:#16110c;font-weight:800;font-size:26px;padding:10px 26px;border-radius:4px;touch-action:manipulation}
+  #hint{position:absolute;left:50%;bottom:calc(120px + var(--sb));transform:translateX(-50%);font-family:var(--disp);font-weight:700;
+    font-size:20px;text-transform:uppercase;letter-spacing:.04em;text-align:center;text-shadow:0 2px 0 rgba(0,0,0,.6);color:var(--paper);width:90vw}
+  #hint b{color:var(--sun)}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="game"></canvas>
+
+  <div id="hud">
+    <div class="tl"><div class="title">Dustline Rally</div><span class="ss">SS1</span></div>
+    <div class="tc"><div id="time">0:00.00</div><div id="best"></div></div>
+    <div id="prog"><i></i></div>
+    <div class="tr">
+      <div class="spd"><span id="gear">N</span><span id="kmh">0</span><small>km/h</small></div>
+      <div id="bar"><i></i></div>
+      <button id="reset" type="button">Reset</button>
+    </div>
+    <div id="wrong">Wrong way</div>
+    <div id="hint"><b>↑ / W</b> Gas · <b>↓ / S</b> Brake · <b>← →</b> Steer · <b>Space</b> Hand brake · <b>R</b> Reset</div>
+  </div>
+
+  <div id="ctl">
+    <div class="grp">
+      <button class="pad" data-k="left" type="button" aria-label="Steer left">◀</button>
+      <button class="pad" data-k="right" type="button" aria-label="Steer right">▶</button>
+    </div>
+    <div class="grp">
+      <button class="pad" data-k="hand" type="button">Hand<br>brake</button>
+      <button class="pad" data-k="brake" type="button">Brake</button>
+      <button class="pad gas" data-k="gas" type="button">Gas</button>
+    </div>
+  </div>
+
+  <div id="done" class="ov">
+    <div class="card">
+      <h2>Stage clear</h2>
+      <div class="big" id="dtime">0:00.00</div>
+      <p id="dbest"></p>
+      <button id="retry" type="button">Retry</button>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+// ================= utils =================
+const TAU = Math.PI * 2;
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const lerp = (a, b, t) => a + (b - a) * t;
+function rng(seed){ let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function hash2(x, y){ let h = Math.imul(x, 374761393) + Math.imul(y, 668265263); h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; }
+function angDiff(a, b){ let d = (a - b) % TAU; if (d > Math.PI) d -= TAU; else if (d < -Math.PI) d += TAU; return d; }
+const fmt = t => { const m = Math.floor(t / 60), s = t - m * 60; return m + ':' + (s < 10 ? '0' : '') + s.toFixed(2); };
+
+// ================= track =================
+const STEP = 22, N = 520, ROAD = 74;
+const track = { pts: [], tan: [], decor: [] };
+(function buildTrack(){
+  const r = rng(20261212);
+  let x = 0, y = 0, h = -Math.PI / 2, curv = 0, target = 0, hold = 0;
+  for (let i = 0; i < N; i++){
+    track.pts.push({ x, y });
+    if (hold-- <= 0){
+      hold = 12 + (r() * 30 | 0);
+      target = (r() < 0.25 ? 0 : (r() - 0.5) * 0.11);
+      const dev = angDiff(h, -Math.PI / 2);       // keep the stage heading roughly north
+      if (Math.abs(dev) > 1.2) target = -Math.sign(dev) * (0.04 + r() * 0.03);
+    }
+    curv = lerp(curv, target, 0.12);
+    h += curv;
+    x += Math.cos(h) * STEP; y += Math.sin(h) * STEP;
+  }
+  for (let i = 0; i < N; i++){
+    const a = track.pts[Math.max(0, i - 1)], b = track.pts[Math.min(N - 1, i + 1)];
+    track.tan.push(Math.atan2(b.y - a.y, b.x - a.x));
+  }
+  // scenery: trees (solid) and rocks, kept clear of every road segment
+  for (let i = 4; i < N; i += 2){
+    for (let k = 0; k < 2; k++){
+      if (r() < 0.35) continue;
+      const side = r() < 0.5 ? -1 : 1, off = ROAD / 2 + 16 + r() * 150, ang = track.tan[i] + Math.PI / 2;
+      const px = track.pts[i].x + Math.cos(ang) * off * side, py = track.pts[i].y + Math.sin(ang) * off * side;
+      let ok = true;
+      for (let j = Math.max(0, i - 60); j < Math.min(N, i + 60) && ok; j++){
+        const dx = px - track.pts[j].x, dy = py - track.pts[j].y;
+        if (dx * dx + dy * dy < (ROAD / 2 + 14) * (ROAD / 2 + 14)) ok = false;
+      }
+      if (!ok) continue;
+      const tree = r() < 0.7;
+      track.decor.push({ x: px, y: py, i, tree, r: tree ? 6 + r() * 4 : 2.5 + r() * 2.5, s: r() });
+    }
+  }
+})();
+
+// ================= state =================
+const cv = document.getElementById('game'), ctx = cv.getContext('2d');
+const VH = 240; let VW = 400;
+function resize(){ VW = Math.max(240, Math.round(VH * innerWidth / innerHeight)); cv.width = VW; cv.height = VH; ctx.imageSmoothingEnabled = false; }
+addEventListener('resize', resize); resize();
+
+const car = { x: 0, y: 0, a: -Math.PI / 2, vx: 0, vy: 0, steer: 0, idx: 0 };
+const input = { gas: false, brake: false, hand: false, left: false, right: false };
+let state = 'ready', time = 0, best = null, parts = [], cam = { x: 0, y: 0 }, shake = 0;
+try { const b = parseFloat(localStorage.getItem('dustline_best')); if (b > 0) best = b; } catch (e) {}
+
+function placeCar(idx){
+  const p = track.pts[idx];
+  car.x = p.x; car.y = p.y; car.a = track.tan[idx]; car.vx = car.vy = 0; car.steer = 0; car.idx = idx;
+  cam.x = car.x; cam.y = car.y;
+}
+function restart(){ time = 0; state = 'ready'; parts = []; placeCar(2); document.getElementById('done').classList.remove('show'); document.getElementById('hint').style.display = ''; }
+restart();
+
+// ================= input =================
+const keyMap = { ArrowUp: 'gas', w: 'gas', W: 'gas', ArrowDown: 'brake', s: 'brake', S: 'brake', ArrowLeft: 'left', a: 'left', A: 'left', ArrowRight: 'right', d: 'right', D: 'right', ' ': 'hand', Shift: 'hand' };
+addEventListener('keydown', e => {
+  if (e.key === 'r' || e.key === 'R'){ resetCar(); return; }
+  const k = keyMap[e.key]; if (k){ input[k] = true; e.preventDefault(); }
+});
+addEventListener('keyup', e => { const k = keyMap[e.key]; if (k){ input[k] = false; e.preventDefault(); } });
+addEventListener('blur', () => { for (const k in input) input[k] = false; sync(); });
+const pads = document.querySelectorAll('.pad');
+function sync(){ pads.forEach(p => p.classList.toggle('on', !!input[p.dataset.k])); }
+pads.forEach(p => {
+  const k = p.dataset.k;
+  const set = v => e => { e.preventDefault(); input[k] = v; sync(); };
+  p.addEventListener('pointerdown', e => { p.setPointerCapture(e.pointerId); set(true)(e); });
+  p.addEventListener('pointerup', set(false));
+  p.addEventListener('pointercancel', set(false));
+  p.addEventListener('lostpointercapture', set(false));
+  p.addEventListener('contextmenu', e => e.preventDefault());
+});
+function resetCar(){
+  const v = track.pts[car.idx];
+  placeCar(clamp(car.idx, 2, N - 3));
+  parts = [];
+}
+document.getElementById('reset').addEventListener('click', resetCar);
+document.getElementById('retry').addEventListener('click', restart);
+
+// ================= physics =================
+const MAXV = 300;           // world units / s  (~165 km/h on the dial)
+const KMH = 0.55;
+let offroad = false, wrong = false;
+
+function nearest(){
+  let bi = car.idx, bd = 1e12;
+  const lo = Math.max(0, car.idx - 25), hi = Math.min(N - 1, car.idx + 25);
+  for (let i = lo; i <= hi; i++){
+    const dx = car.x - track.pts[i].x, dy = car.y - track.pts[i].y, d = dx * dx + dy * dy;
+    if (d < bd){ bd = d; bi = i; }
+  }
+  car.idx = bi;
+  return Math.sqrt(bd);
+}
+
+function step(dt){
+  // steering with smoothing
+  const want = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+  car.steer += clamp(want - car.steer, -dt * 7, dt * 7);
+
+  const fx = Math.cos(car.a), fy = Math.sin(car.a), rx = -fy, ry = fx;
+  let vf = car.vx * fx + car.vy * fy, vl = car.vx * rx + car.vy * ry;
+  const sp = Math.hypot(vf, vl);
+
+  // turn rate: needs some speed, tightens when sliding with the handbrake
+  const grip = clamp(sp / 55, 0, 1);
+  let yaw = car.steer * 2.5 * grip / (1 + sp / 320);
+  if (input.hand) yaw *= 1.45;
+  car.a += yaw * (vf >= -5 ? 1 : -1) * dt;
+
+  // recompute with the new heading so the car keeps sliding sideways
+  const nfx = Math.cos(car.a), nfy = Math.sin(car.a), nrx = -nfy, nry = nfx;
+  vf = car.vx * nfx + car.vy * nfy; vl = car.vx * nrx + car.vy * nry;
+
+  const lim = offroad ? MAXV * 0.55 : MAXV;
+  if (input.gas) vf += 260 * (1 - clamp(vf / lim, 0, 1.2)) * dt + 20 * dt;
+  if (input.brake){ vf += (vf > 6 ? -430 : -150) * dt; if (vf < -90) vf = -90; }
+  if (!input.gas && !input.brake) vf -= Math.sign(vf) * Math.min(Math.abs(vf), (40 + vf * vf * 0.0009) * dt);
+  vf -= vf * (offroad ? 1.1 : 0.12) * dt;                    // rolling resistance
+  if (vf > lim) vf -= (vf - lim) * 3 * dt;
+  vl *= Math.exp(-(input.hand ? 1.1 : offroad ? 5 : 8.5) * dt);  // lateral grip
+  if (input.hand) vf -= vf * 0.55 * dt;
+
+  car.vx = nfx * vf + nrx * vl; car.vy = nfy * vf + nry * vl;
+  car.x += car.vx * dt; car.y += car.vy * dt;
+
+  // scenery collision (trees)
+  for (const d of track.decor){
+    if (!d.tree || Math.abs(d.i - car.idx) > 12) continue;
+    const dx = car.x - d.x, dy = car.y - d.y, rr = d.r + 5, q = dx * dx + dy * dy;
+    if (q < rr * rr){
+      const dist = Math.sqrt(q) || 1, nx = dx / dist, ny = dy / dist;
+      car.x = d.x + nx * rr; car.y = d.y + ny * rr;
+      const vn = car.vx * nx + car.vy * ny;
+      if (vn < 0){ car.vx -= nx * vn * 1.35; car.vy -= ny * vn * 1.35; car.vx *= 0.8; car.vy *= 0.8; shake = Math.min(6, -vn * 0.04); }
+    }
+  }
+
+  const dist = nearest();
+  offroad = dist > ROAD / 2 + 2;
+  const spd = Math.hypot(car.vx, car.vy);
+  const dot = Math.cos(car.a - track.tan[car.idx]);
+  wrong = spd > 25 && dot < -0.25 && Math.cos(Math.atan2(car.vy, car.vx) - track.tan[car.idx]) < -0.1;
+
+  // dust
+  if (spd > 30 && (offroad || Math.abs(vl) > 35 || input.hand) && Math.random() < 0.9){
+    parts.push({ x: car.x - nfx * 7 + (Math.random() - .5) * 4, y: car.y - nfy * 7 + (Math.random() - .5) * 4,
+      vx: -car.vx * 0.12 + (Math.random() - .5) * 20, vy: -car.vy * 0.12 + (Math.random() - .5) * 20, life: 1, r: 2 + Math.random() * 3 });
+  }
+}
+
+// ================= drawing =================
+const GROUND = ['#c2a56e', '#bb9e66', '#c8ac76', '#b6985f'];
+function draw(){
+  const ox = Math.round(VW / 2 - cam.x + (shake ? (Math.random() - .5) * shake : 0));
+  const oy = Math.round(VH / 2 - cam.y + (shake ? (Math.random() - .5) * shake : 0));
+  const TS = 24;
+  const tx0 = Math.floor((cam.x - VW / 2) / TS), tx1 = Math.floor((cam.x + VW / 2) / TS);
+  const ty0 = Math.floor((cam.y - VH / 2) / TS), ty1 = Math.floor((cam.y + VH / 2) / TS);
+  for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++){
+    ctx.fillStyle = GROUND[(hash2(tx, ty) * 4) | 0];
+    ctx.fillRect(tx * TS + ox, ty * TS + oy, TS, TS);
+  }
+  // ground specks
+  ctx.fillStyle = 'rgba(120,90,50,.35)';
+  for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++){
+    const h = hash2(tx + 91, ty - 17);
+    if (h < 0.5) ctx.fillRect(Math.round(tx * TS + h * 40 + ox), Math.round(ty * TS + hash2(tx, ty + 5) * 20 + oy), 2, 1);
+  }
+
+  const i0 = Math.max(0, car.idx - 24), i1 = Math.min(N - 1, car.idx + 40);
+  const path = () => { ctx.beginPath(); for (let i = i0; i <= i1; i++){ const p = track.pts[i]; i === i0 ? ctx.moveTo(p.x + ox, p.y + oy) : ctx.lineTo(p.x + ox, p.y + oy); } };
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  path(); ctx.lineWidth = ROAD + 10; ctx.strokeStyle = '#8c6b43'; ctx.stroke();
+  path(); ctx.lineWidth = ROAD; ctx.strokeStyle = '#a9824f'; ctx.stroke();
+  path(); ctx.lineWidth = ROAD * 0.55; ctx.strokeStyle = '#b48b57'; ctx.stroke();
+  path(); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(70,50,28,.35)'; ctx.setLineDash([5, 9]); ctx.stroke(); ctx.setLineDash([]);
+  ctx.lineCap = 'butt';
+
+  // stakes along the verge
+  for (let i = Math.max(2, i0 - i0 % 5); i <= i1; i += 5){
+    const p = track.pts[i], a = track.tan[i] + Math.PI / 2;
+    ctx.fillStyle = (i / 5) % 2 ? '#f3f0e6' : '#e5482c';
+    for (const s of [-1, 1]){
+      ctx.fillRect(Math.round(p.x + Math.cos(a) * (ROAD / 2 + 7) * s + ox) - 1, Math.round(p.y + Math.sin(a) * (ROAD / 2 + 7) * s + oy) - 2, 2, 4);
+    }
+  }
+  // start / finish
+  for (const idx of [2, N - 3]){
+    if (idx < i0 - 4 || idx > i1 + 4) continue;
+    const p = track.pts[idx], a = track.tan[idx] + Math.PI / 2, hx = Math.cos(a) * ROAD / 2, hy = Math.sin(a) * ROAD / 2;
+    ctx.lineWidth = 6; ctx.strokeStyle = '#f3f0e6'; ctx.beginPath(); ctx.moveTo(p.x - hx + ox, p.y - hy + oy); ctx.lineTo(p.x + hx + ox, p.y + hy + oy); ctx.stroke();
+    ctx.strokeStyle = '#15171c'; ctx.setLineDash([6, 6]); ctx.beginPath(); ctx.moveTo(p.x - hx + ox, p.y - hy + oy); ctx.lineTo(p.x + hx + ox, p.y + hy + oy); ctx.stroke(); ctx.setLineDash([]);
+  }
+
+  // shadows + rocks first
+  for (const d of track.decor){
+    if (d.i < i0 - 30 || d.i > i1 + 30) continue;
+    const sx = d.x + ox, sy = d.y + oy;
+    if (sx < -20 || sx > VW + 20 || sy < -20 || sy > VH + 20) continue;
+    if (!d.tree){ ctx.fillStyle = '#7d756a'; ctx.beginPath(); ctx.arc(sx, sy, d.r, 0, TAU); ctx.fill(); ctx.fillStyle = '#a39b8e'; ctx.fillRect(sx - d.r * .4, sy - d.r * .6, d.r * .7, d.r * .4); }
+    else { ctx.fillStyle = 'rgba(60,40,20,.28)'; ctx.beginPath(); ctx.ellipse(sx + 3, sy + 4, d.r, d.r * .8, 0, 0, TAU); ctx.fill(); }
+  }
+
+  // car shadow, car
+  ctx.save(); ctx.translate(Math.round(car.x + ox), Math.round(car.y + oy));
+  ctx.rotate(car.a);
+  ctx.fillStyle = 'rgba(40,25,10,.3)'; ctx.fillRect(-6, -2.5, 15, 9);
+  ctx.fillStyle = '#1a1a1f'; ctx.fillRect(-7, -5.5, 4, 2); ctx.fillRect(-7, 3.5, 4, 2); ctx.fillRect(3, -5.5, 4, 2); ctx.fillRect(3, 3.5, 4, 2);
+  ctx.fillStyle = '#e5482c'; ctx.fillRect(-8, -4, 16, 8);
+  ctx.fillStyle = '#f3f0e6'; ctx.fillRect(-8, -1, 16, 2);
+  ctx.fillStyle = '#20252f'; ctx.fillRect(-2, -3, 5, 6);
+  ctx.fillStyle = '#ffd23f'; ctx.fillRect(7, -3.5, 1.5, 2); ctx.fillRect(7, 1.5, 1.5, 2);
+  if (input.brake){ ctx.fillStyle = '#ff2a2a'; ctx.fillRect(-8.5, -3.5, 1.5, 2); ctx.fillRect(-8.5, 1.5, 1.5, 2); }
+  ctx.restore();
+
+  // dust
+  for (const p of parts){ ctx.globalAlpha = p.life * 0.5; ctx.fillStyle = '#e6d3a6'; ctx.beginPath(); ctx.arc(p.x + ox, p.y + oy, p.r * (1.6 - p.life * .6), 0, TAU); ctx.fill(); }
+  ctx.globalAlpha = 1;
+
+  // tree canopies on top
+  for (const d of track.decor){
+    if (!d.tree || d.i < i0 - 30 || d.i > i1 + 30) continue;
+    const sx = d.x + ox, sy = d.y + oy;
+    if (sx < -20 || sx > VW + 20 || sy < -20 || sy > VH + 20) continue;
+    ctx.fillStyle = d.s < .5 ? '#3d6b3a' : '#35603a'; ctx.beginPath(); ctx.arc(sx, sy, d.r, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#5b8f4a'; ctx.beginPath(); ctx.arc(sx - d.r * .25, sy - d.r * .3, d.r * .55, 0, TAU); ctx.fill();
+  }
+}
+
+// ================= HUD =================
+const $ = id => document.getElementById(id);
+const elTime = $('time'), elKmh = $('kmh'), elGear = $('gear'), elWrong = $('wrong'), elBar = document.querySelector('#bar i'), elProg = document.querySelector('#prog i');
+$('best').textContent = best ? 'BEST ' + fmt(best) : '';
+function hud(){
+  const spd = Math.hypot(car.vx, car.vy), kmh = Math.round(spd * KMH);
+  elTime.textContent = fmt(time);
+  elKmh.textContent = kmh;
+  elGear.textContent = kmh < 2 ? 'N' : Math.min(6, 1 + Math.floor(kmh / 28));
+  elBar.style.width = clamp(spd / MAXV * 100, 0, 100) + '%';
+  elProg.style.width = (car.idx / (N - 3) * 100) + '%';
+  elWrong.style.display = wrong ? 'block' : 'none';
+}
+
+// ================= loop =================
+let last = performance.now();
+function frame(now){
+  let dt = Math.min(0.033, (now - last) / 1000); last = now;
+  if (state !== 'done'){
+    if (state === 'ready' && (input.gas || input.brake)){ state = 'run'; $('hint').style.display = 'none'; }
+    const sub = 2; for (let s = 0; s < sub; s++) step(dt / sub);
+    if (state === 'run') time += dt;
+    if (state === 'run' && car.idx >= N - 3){
+      state = 'done';
+      let msg = '';
+      if (!best || time < best){ const prev = best; best = time; try { localStorage.setItem('dustline_best', String(best)); } catch (e) {} msg = prev ? 'New best! (-' + (prev - time).toFixed(2) + 's)' : 'First finish — new best!'; }
+      else msg = 'Best ' + fmt(best);
+      $('dtime').textContent = fmt(time); $('dbest').textContent = msg; $('best').textContent = 'BEST ' + fmt(best);
+      $('done').classList.add('show');
+    }
+  }
+  for (const p of parts){ p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt * 1.4; }
+  parts = parts.filter(p => p.life > 0);
+  shake = Math.max(0, shake - dt * 20);
+  const lx = car.x + car.vx * 0.28, ly = car.y + car.vy * 0.28;
+  cam.x += (lx - cam.x) * Math.min(1, dt * 6); cam.y += (ly - cam.y) * Math.min(1, dt * 6);
+  draw(); hud();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

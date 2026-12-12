@@ -1,0 +1,584 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>侵食ラボ</title>
+<style>
+  :root{
+    --ink:#0f1115; --ink2:#181b22; --paper:#efeadf; --mute:#9aa0ab; --line:rgba(255,255,255,.14);
+    --accent:#e8a33d; --water:#5fb3c4;
+    --gl:max(14px,env(safe-area-inset-left,0px)); --gr:max(14px,env(safe-area-inset-right,0px));
+    --st:env(safe-area-inset-top,0px); --sb:env(safe-area-inset-bottom,0px);
+    color-scheme:dark;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;background:var(--ink);color:var(--paper);font-family:"Hiragino Sans","Noto Sans JP",system-ui,sans-serif;overflow:hidden;
+    -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+  canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}
+  button{font:inherit;color:inherit;background:none;border:0;margin:0;padding:0;cursor:pointer}
+  button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+  #panel{position:fixed;top:calc(12px + var(--st));left:var(--gl);width:300px;max-height:calc(100% - 24px - var(--st) - var(--sb));overflow-y:auto;
+    background:rgba(15,17,21,.82);border:1px solid var(--line);border-radius:10px;padding:14px 14px 12px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+  h1{margin:0;font-size:22px;letter-spacing:.04em}
+  .sub{margin:2px 0 10px;font-size:12px;color:var(--mute)}
+  .clock{display:flex;align-items:baseline;gap:6px}
+  #years{font-size:38px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1}
+  .clock span{font-size:14px;color:var(--mute)}
+  #rate{font-size:12px;color:var(--mute);margin-top:2px;min-height:1em}
+  .stats{display:grid;grid-template-columns:1fr auto;gap:2px 10px;margin:10px 0 4px;font-size:13px}
+  .stats b{font-variant-numeric:tabular-nums;text-align:right;color:var(--accent)}
+  .lbl{font-size:11px;color:var(--mute);margin:12px 0 5px;letter-spacing:.08em}
+  .seg{display:flex;flex-wrap:wrap;gap:4px}
+  .seg button{flex:1 1 auto;padding:7px 8px;border:1px solid var(--line);border-radius:6px;font-size:13px;background:rgba(255,255,255,.04);min-height:34px}
+  .seg button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#16120a;font-weight:700}
+  .row{display:flex;align-items:center;gap:8px;font-size:13px}
+  .row input[type=range]{flex:1;accent-color:var(--water)}
+  .row output{width:44px;text-align:right;font-variant-numeric:tabular-nums;color:var(--mute)}
+  label.chk{display:flex;align-items:center;gap:6px;font-size:13px;margin-top:8px}
+  details{margin-top:12px;font-size:12px;line-height:1.65;color:#c9c4b8}
+  summary{cursor:pointer;color:var(--paper);font-size:13px}
+  details p{margin:6px 0}
+  #hint{position:fixed;left:50%;bottom:calc(16px + var(--sb));transform:translateX(-50%);background:rgba(15,17,21,.75);border:1px solid var(--line);
+    padding:7px 14px;border-radius:999px;font-size:13px;pointer-events:none;transition:opacity .6s;white-space:nowrap}
+  #fallback{display:none;position:fixed;inset:0;align-items:center;justify-content:center;padding:24px;text-align:center;line-height:1.8}
+  #fallback.show{display:flex}
+  @media (max-width:700px){
+    #panel{top:auto;bottom:calc(8px + var(--sb));left:var(--gl);right:var(--gr);width:auto;max-height:44%;padding:10px 12px}
+    #years{font-size:28px}
+    #hint{bottom:auto;top:calc(10px + var(--st));white-space:normal;width:max-content;max-width:calc(100vw - 32px);text-align:center;border-radius:12px}
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="panel">
+  <h1>侵食ラボ</h1>
+  <p class="sub">雨・川・岩を 512×512 の格子で計算する地形シミュレーター</p>
+  <div class="clock"><div id="years">0.00</div><span>百万年</span></div>
+  <div id="rate"></div>
+  <div class="stats">
+    <span>削られた岩</span><b id="stTon">0 t</b>
+    <span>いちばん深い谷</span><b id="stDeep">0 m</b>
+    <span>陸を流れる水の面積</span><b id="stWater">0 km²</b>
+  </div>
+
+  <div class="lbl">場所</div>
+  <div class="seg" id="places">
+    <button data-p="plateau" aria-pressed="true">台地と泉</button>
+    <button data-p="range" aria-pressed="false">山脈と海</button>
+    <button data-p="island" aria-pressed="false">火山島</button>
+  </div>
+
+  <div class="lbl">触ったときの道具</div>
+  <div class="seg" id="tools">
+    <button data-t="0" aria-pressed="true">雨</button>
+    <button data-t="1" aria-pressed="false">隆起</button>
+    <button data-t="2" aria-pressed="false">削る</button>
+  </div>
+
+  <div class="lbl">時間の速さ</div>
+  <div class="seg" id="speeds">
+    <button data-s="0" aria-pressed="false">停止</button>
+    <button data-s="0.25" aria-pressed="false">¼×</button>
+    <button data-s="1" aria-pressed="true">1×</button>
+    <button data-s="2" aria-pressed="false">2×</button>
+    <button data-s="4" aria-pressed="false">4×</button>
+    <button data-s="8" aria-pressed="false">8×</button>
+  </div>
+
+  <div class="lbl">海面</div>
+  <div class="row"><input id="sea" type="range" min="0" max="70" step="1" value="20"><output id="seaOut">200 m</output></div>
+  <label class="chk"><input id="storms" type="checkbox"> 嵐をランダムに起こす</label>
+  <div class="seg" style="margin-top:10px"><button id="reset">最初からやり直す</button></div>
+
+  <details>
+    <summary>何を計算しているか</summary>
+    <p><b>計算しているもの。</b>各マスに岩の高さ・水深・水中の泥・植生を持たせ、1×で毎秒240ステップ進める。水は仮想パイプ法の浅水モデルで流れる。速く急な流れは泥を巻き上げ、遅くなると落とすので、扇状地・三角州・中州ができる。地層ごとに硬さが違い、硬い層は崖として残る。保てない急斜面は崩れて下へ落ちる。荒れない平らな土地には植物が戻り、植物は侵食を弱める。</p>
+    <p><b>省いているもの。</b>年・m・tは名目上の目盛り(1辺40km、高さは1単位=10m)で、侵食の速さは数秒で谷ができるよう大きくしてある。地形は手で作った形で、実測データではない。氷河・溶岩・地下水・蛇行の規則・波と潮は入れていない。海面より低い土地はすべて海になる。</p>
+    <p><b>方法。</b>Mei, Decaudin, Hu (2007) のGPU水食シミュレーション、O'Brien & Hodgins (1995) の仮想パイプ、Musgrave ほか (1989) の熱的侵食を下敷きにした。外部ライブラリなしの1ファイル。</p>
+  </details>
+</div>
+
+<div id="hint">地形をクリックしてドラッグすると、そこに雨が降る</div>
+<div id="fallback"><div>このブラウザでは WebGL2 の浮動小数点テクスチャが使えないため、シミュレーションを動かせません。<br>新しめの Chrome / Safari / Firefox で開いてください。</div></div>
+
+<script>
+'use strict';
+const N = 512;
+const SIM_DT = 0.02;               // water time step (fixed)
+const STEPS_PER_SEC = 240;         // at 1x
+const YEARS_PER_STEP = 250000 / STEPS_PER_SEC;
+const M_PER_UNIT = 10, CELL_M = 40000 / N;   // nominal scale
+
+const cv = document.getElementById('c');
+const gl = cv.getContext('webgl2', { antialias: false, premultipliedAlpha: false, preserveDrawingBuffer: false });
+const okFloat = gl && gl.getExtension('EXT_color_buffer_float');
+if (!gl || !okFloat){
+  document.getElementById('fallback').classList.add('show');
+  document.getElementById('panel').style.display = 'none';
+  document.getElementById('hint').style.display = 'none';
+  throw new Error('WebGL2 float render targets unavailable');
+}
+
+// ---------------------------------------------------------------- shaders
+const VS = `#version 300 es
+void main(){ vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;
+
+const HEAD = `#version 300 es
+precision highp float; precision highp int; precision highp sampler2D;
+uniform int uN;
+uniform sampler2D uA;   // r: rock height, g: water depth, b: suspended sediment, a: plants
+uniform sampler2D uF;   // outflow flux L R D U
+uniform sampler2D uV;   // rg: velocity
+ivec2 CL(ivec2 p){ return clamp(p, ivec2(0), ivec2(uN - 1)); }
+bool inside(ivec2 p){ return p.x >= 0 && p.y >= 0 && p.x < uN && p.y < uN; }
+vec4 A(ivec2 p){ return texelFetch(uA, CL(p), 0); }
+vec4 F(ivec2 p){ return texelFetch(uF, CL(p), 0); }
+vec4 F0(ivec2 p){ return inside(p) ? texelFetch(uF, p, 0) : vec4(0.0); }
+vec4 V(ivec2 p){ return texelFetch(uV, CL(p), 0); }
+const float LAYER = 6.0;
+float hash1(float n){ return fract(sin(n * 127.1 + 11.7) * 43758.5453); }
+float hard(float b){ float h = hash1(floor(b / LAYER)); return h > 0.62 ? 0.8 + 0.2 * h : 0.08 + 0.45 * h; }
+`;
+
+const FS_WATER = HEAD + `
+uniform vec4 uBrush; uniform int uTool; uniform vec4 uStorm[3]; uniform vec4 uSpring;
+uniform float uDt, uSea, uSim;
+out vec4 o;
+void main(){
+  ivec2 p = ivec2(gl_FragCoord.xy); vec4 a = A(p); vec2 x = vec2(p) + 0.5;
+  float add = 0.0;
+  for (int i = 0; i < 3; i++){ vec4 s = uStorm[i]; if (s.z > 0.0){ float r = length(x - s.xy) / s.z; add += s.w * exp(-r * r * 2.5); } }
+  if (uSpring.w > 0.0){ float r = length(x - uSpring.xy) / uSpring.z; add += uSpring.w * exp(-r * r * 2.0); }
+  a.g += add * uDt * uSim;
+  if (uBrush.w > 0.0){
+    float r = length(x - uBrush.xy) / uBrush.z; float f = r < 1.6 ? exp(-r * r * 2.5) : 0.0;
+    if (uTool == 0) a.g += uBrush.w * f;
+    else if (uTool == 1) a.r += uBrush.w * f;
+    else { float m = min(uBrush.w * f, 999.0); a.r -= m; }
+  }
+  if (a.r < uSea){ a.g = uSea - a.r; }
+  if (p.x == 0 || p.y == 0 || p.x == uN - 1 || p.y == uN - 1){ a.g = max(0.0, uSea - a.r); a.b = 0.0; }
+  o = a;
+}`;
+
+const FS_FLUX = HEAD + `
+uniform float uDt;
+out vec4 o;
+void main(){
+  ivec2 p = ivec2(gl_FragCoord.xy); vec4 a = A(p); float h = a.r + a.g;
+  vec4 hn = vec4(
+    dot(A(p + ivec2(-1, 0)).rg, vec2(1)), dot(A(p + ivec2(1, 0)).rg, vec2(1)),
+    dot(A(p + ivec2(0, -1)).rg, vec2(1)), dot(A(p + ivec2(0, 1)).rg, vec2(1)));
+  vec4 f = max(vec4(0.0), F(p) * 0.999 + uDt * 9.81 * (vec4(h) - hn));
+  if (p.x == 0) f.x = 0.0; if (p.x == uN - 1) f.y = 0.0; if (p.y == 0) f.z = 0.0; if (p.y == uN - 1) f.w = 0.0;
+  float s = f.x + f.y + f.z + f.w;
+  f *= s > 1e-7 ? min(1.0, a.g / (s * uDt)) : 0.0;
+  o = f;
+}`;
+
+const FS_FLOW = HEAD + `
+uniform float uDt;
+layout(location = 0) out vec4 oA;
+layout(location = 1) out vec4 oV;
+void main(){
+  ivec2 p = ivec2(gl_FragCoord.xy); vec4 a = A(p);
+  vec4 f = F0(p), fl = F0(p + ivec2(-1, 0)), fr = F0(p + ivec2(1, 0)), fd = F0(p + ivec2(0, -1)), fu = F0(p + ivec2(0, 1));
+  float inflow = fl.y + fr.x + fd.w + fu.z;
+  float outflow = f.x + f.y + f.z + f.w;
+  float d2 = max(0.0, a.g + uDt * (inflow - outflow));
+  float dav = 0.5 * (a.g + d2);
+  vec2 w = 0.5 * vec2(fl.y - f.x + f.y - fr.x, fd.w - f.z + f.w - fu.z);
+  vec2 vel = dav > 1e-3 ? w / dav : vec2(0.0);
+  float sp = length(vel); if (sp > 6.0) vel *= 6.0 / sp;
+  oA = vec4(a.r, d2, a.b, a.a);
+  oV = vec4(vel, 0.0, 1.0);
+}`;
+
+const FS_ERODE = HEAD + `
+uniform float uKc, uKs, uKd, uKe, uSea, uMul, uSnow, uGrow;
+out vec4 o;
+void main(){
+  ivec2 p = ivec2(gl_FragCoord.xy); vec4 a = A(p); vec2 vel = V(p).xy;
+  vec2 g = 0.5 * vec2(A(p + ivec2(1, 0)).r - A(p + ivec2(-1, 0)).r, A(p + ivec2(0, 1)).r - A(p + ivec2(0, -1)).r);
+  float sl = length(g); float sinA = max(0.04, sl / sqrt(1.0 + sl * sl));
+  float sp = length(vel), d = a.g;
+  float dfac = clamp(d * 3.0, 0.0, 1.0) * clamp(1.0 - (d - 1.5) / 6.0, 0.15, 1.0);
+  float C = uKc * sinA * sp * dfac;
+  float ks = uKs * uMul * (1.05 - hard(a.r)) * (1.0 - 0.75 * a.a);
+  if (C > a.b){ float m = min(ks * (C - a.b), 0.4); a.r -= m; a.b += m; }
+  else { float m = uKd * uMul * (a.b - C); m = min(m, a.b); a.r += m; a.b -= m; }
+  float d2 = a.r < uSea ? d : d * (1.0 - uKe);
+  if (d2 < 2e-4){ a.r += a.b; a.b = 0.0; d2 = 0.0; }
+  bool calm = sp < 0.15 && d < 0.05 && a.r > uSea + 0.5 && a.r < uSnow;
+  float dp = calm ? uGrow :((sp > 0.6 || d > 0.4 || a.r < uSea) ? -0.01 : 0.0);
+  if (a.r >= uSnow) dp = -0.01;
+  a.a = clamp(a.a + dp, 0.0, 1.0);
+  o = vec4(a.r, d2, a.b, a.a);
+}`;
+
+const FS_ADVECT = HEAD + `
+uniform float uDt;
+out vec4 o;
+void main(){
+  ivec2 p = ivec2(gl_FragCoord.xy); vec4 a = A(p);
+  vec2 q = vec2(p) - V(p).xy * uDt;
+  ivec2 i = ivec2(floor(q)); vec2 f = fract(q);
+  float s = mix(mix(A(i).b, A(i + ivec2(1, 0)).b, f.x), mix(A(i + ivec2(0, 1)).b, A(i + ivec2(1, 1)).b, f.x), f.y);
+  o = vec4(a.r, a.g, max(0.0, s), a.a);
+}`;
+
+const FS_THERMAL = HEAD + `
+uniform float uKt;
+out vec4 o;
+void main(){
+  ivec2 p = ivec2(gl_FragCoord.xy); vec4 a = A(p); float dsum = 0.0;
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++){
+    if (i == 0 && j == 0) continue;
+    ivec2 q = p + ivec2(i, j); if (!inside(q)) continue;
+    float bn = texelFetch(uA, q, 0).r; float diff = a.r - bn;
+    float dist = (i != 0 && j != 0) ? 1.4142 : 1.0;
+    float T = mix(0.45, 4.0, hard(max(a.r, bn))) * dist;
+    float ex = max(0.0, abs(diff) - T);
+    dsum -= sign(diff) * ex * uKt;
+  }
+  a.r += dsum;
+  o = a;
+}`;
+
+const FS_RENDER = HEAD + `
+uniform vec2 uOff; uniform float uScale; uniform float uSea, uSnow, uExag;
+uniform vec4 uStorm[3]; uniform vec4 uCursor; uniform float uTime;
+out vec4 o;
+vec4 S(vec2 g){ vec2 q = g - 0.5; ivec2 i = ivec2(floor(q)); vec2 f = fract(q);
+  return mix(mix(A(i), A(i + ivec2(1, 0)), f.x), mix(A(i + ivec2(0, 1)), A(i + ivec2(1, 1)), f.x), f.y); }
+vec2 SV(vec2 g){ ivec2 i = ivec2(floor(g)); return V(i).xy; }
+float n2(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+void main(){
+  vec2 g = (gl_FragCoord.xy - uOff) / uScale;
+  if (g.x < 0.0 || g.y < 0.0 || g.x > float(uN) || g.y > float(uN)){ o = vec4(0.059, 0.067, 0.082, 1.0); return; }
+  vec4 a = S(g); float e = 1.0;
+  vec4 aL = S(g - vec2(e, 0)), aR = S(g + vec2(e, 0)), aD = S(g - vec2(0, e)), aU = S(g + vec2(0, e));
+  vec3 n = normalize(vec3(-(aR.r - aL.r) * uExag, -(aU.r - aD.r) * uExag, 2.0 * e));
+  vec3 L = normalize(vec3(-0.65, 0.55, 0.75));
+  float dif = clamp(dot(n, L), 0.0, 1.0);
+
+  // strata colour
+  float lay = floor(a.r / LAYER), h = hash1(lay), hd = hard(a.r);
+  vec3 rock = mix(vec3(0.60, 0.33, 0.22), vec3(0.86, 0.72, 0.52), h);
+  rock = mix(rock, vec3(0.72, 0.70, 0.66), step(0.85, hash1(lay + 3.1)) * 0.7);
+  rock *= 0.92 + 0.16 * n2(floor(g * 2.0));
+  float flat_ = clamp(n.z * 1.2 - 0.2, 0.0, 1.0);
+  vec3 col = mix(rock, vec3(0.80, 0.70, 0.50), (1.0 - hd) * flat_ * 0.25);
+  col = mix(col, mix(vec3(0.24, 0.40, 0.18), vec3(0.36, 0.48, 0.22), n2(floor(g * 3.0))), a.a * 0.85);
+  float snow = smoothstep(uSnow, uSnow + 8.0, a.r) * smoothstep(0.35, 0.8, n.z);
+  col = mix(col, vec3(0.95, 0.96, 0.98), snow);
+  col *= 0.42 + 0.8 * dif;
+
+  // water
+  float d = a.g;
+  if (d > 0.002){
+    float sea = a.r < uSea ? 1.0 : 0.0;
+    float hw = aR.r + aR.g - aL.r - aL.g, vw = aU.r + aU.g - aD.r - aD.g;
+    vec3 wn = normalize(vec3(-hw * 2.0, -vw * 2.0, 2.0));
+    vec3 deep = mix(vec3(0.07, 0.22, 0.36), vec3(0.04, 0.13, 0.26), sea);
+    vec3 wc = mix(vec3(0.30, 0.62, 0.68), deep, 1.0 - exp(-d * 0.22));
+    float mud = clamp(a.b / (d + 0.02) * 5.0, 0.0, 1.0);
+    wc = mix(wc, vec3(0.56, 0.43, 0.28), mud * 0.75);
+    float sp = length(SV(g));
+    wc = mix(wc, vec3(0.92, 0.95, 0.96), smoothstep(1.8, 4.5, sp) * clamp(d * 4.0, 0.0, 1.0) * 0.7);
+    vec3 H = normalize(L + vec3(0, 0, 1));
+    wc += pow(max(dot(wn, H), 0.0), 60.0) * 0.35;
+    float wa = smoothstep(0.002, 0.06, d) * (0.55 + 0.45 * (1.0 - exp(-d * 1.5)));
+    col = mix(col, wc * (0.75 + 0.3 * dif), wa);
+  }
+
+  // storm cloud shadows
+  for (int i = 0; i < 3; i++){ vec4 s = uStorm[i]; if (s.z > 0.0){ float r = length(g - s.xy) / (s.z * 1.3);
+    float k = exp(-r * r * 2.0) * clamp(s.w * 2.0, 0.0, 1.0);
+    col = mix(col, col * 0.55 + vec3(0.03, 0.04, 0.06), k * 0.6);
+    col += k * 0.08 * step(0.985, n2(floor(g * 1.5) + floor(uTime * 20.0))); } }
+
+  // cursor ring
+  if (uCursor.w > 0.0){ float r = length(g - uCursor.xy); float ring = 1.0 - smoothstep(0.0, 1.2 / uScale + 0.6, abs(r - uCursor.z));
+    col = mix(col, vec3(1.0), ring * 0.55); }
+  o = vec4(col, 1.0);
+}`;
+
+function compile(type, src){
+  const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) + '\n' + src.split('\n').map((l, i) => (i + 1) + ': ' + l).join('\n'));
+  return s;
+}
+function program(fs){
+  const p = gl.createProgram();
+  gl.attachShader(p, compile(gl.VERTEX_SHADER, VS)); gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  const cache = {}; p.u = name => (name in cache) ? cache[name] : (cache[name] = gl.getUniformLocation(p, name));
+  return p;
+}
+const P = {
+  water: program(FS_WATER), flux: program(FS_FLUX), flow: program(FS_FLOW),
+  erode: program(FS_ERODE), advect: program(FS_ADVECT), thermal: program(FS_THERMAL), render: program(FS_RENDER),
+};
+gl.bindVertexArray(gl.createVertexArray());
+
+// ---------------------------------------------------------------- textures & framebuffers
+let tid = 0;
+function makeTex(data){
+  const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, N, N, 0, gl.RGBA, gl.FLOAT, data || null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  t._id = ++tid; return t;
+}
+const TA = [makeTex(), makeTex()], TF = [makeTex(), makeTex()], TV = [makeTex(), makeTex()];
+let ia = 0, iF = 0, iv = 0;
+const fbos = new Map();
+function fbo(texs){
+  const key = texs.map(t => t._id).join(',');
+  let f = fbos.get(key); if (f) return f;
+  f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+  texs.forEach((t, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0));
+  gl.drawBuffers(texs.map((_, i) => gl.COLOR_ATTACHMENT0 + i));
+  if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error('framebuffer incomplete');
+  fbos.set(key, f); return f;
+}
+function pass(p, inputs, outputs, set){
+  gl.useProgram(p);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fbo(outputs)); gl.viewport(0, 0, N, N);
+  let unit = 0;
+  for (const name in inputs){ gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, inputs[name]); gl.uniform1i(p.u(name), unit++); }
+  gl.uniform1i(p.u('uN'), N);
+  if (set) set(p);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+
+// ---------------------------------------------------------------- places (initial land)
+function rng(seed){ let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function makeNoise(seed){
+  const r = rng(seed), S = 256, tab = new Float32Array(S * S); for (let i = 0; i < tab.length; i++) tab[i] = r();
+  const at = (x, y) => tab[((y & (S - 1)) * S) + (x & (S - 1))];
+  const sm = t => t * t * (3 - 2 * t);
+  const n = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), fx = sm(x - xi), fy = sm(y - yi);
+    const a = at(xi, yi), b = at(xi + 1, yi), c = at(xi, yi + 1), d = at(xi + 1, yi + 1);
+    return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy; };
+  return (x, y, oct, ridged) => { let s = 0, amp = 0.5, f = 1, tot = 0;
+    for (let o = 0; o < oct; o++){ let v = n(x * f, y * f); if (ridged) v = 1 - Math.abs(v * 2 - 1); s += v * amp; tot += amp; amp *= 0.5; f *= 2.03; }
+    return s / tot; };
+}
+const smoothstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+const PLACES = {
+  plateau: { sea: 20, snow: 999, storms: false, spring: [0.1, 0.52, 5, 24], grow: 0.00002,   // arid: plants barely return
+    gen(x, y, nz){ const t = x / N, u = y / N;
+      let b = 150 - 45 * t;                                  // gently tilted plateau
+      b -= 95 * smoothstep(0.8, 0.97, t + (nz(u * 3, 7.3, 3) - 0.5) * 0.08);   // falls away to the sea in the east
+      b += (nz(x / 40, y / 40, 5) - 0.5) * 3.0;               // slight roughness, no valley drawn
+      return b; } },
+  range: { sea: 20, snow: 125, storms: true, spring: null, grow: 0.0004,
+    gen(x, y, nz){ const u = x / N - 0.5, v = y / N - 0.5;
+      const mask = smoothstep(0.5, 0.18, Math.hypot(u * 1.1, v * 0.85) + (nz(x / 90, y / 90, 3) - 0.5) * 0.25);
+      const ridge = nz(x / 110 + 3, y / 110, 6, true);
+      return 2 + mask * (30 + 120 * ridge * ridge + 10 * nz(x / 25, y / 25, 4)); } },
+  island: { sea: 20, snow: 999, storms: true, spring: null, grow: 0.0003,
+    gen(x, y, nz){ const u = x / N - 0.5, v = y / N - 0.5;
+      const r = Math.hypot(u, v) / 0.34 + (nz(x / 60, y / 60, 4) - 0.5) * 0.3;
+      let b = 2 + 150 * Math.pow(Math.max(0, 1 - r), 1.4);
+      b -= 30 * Math.exp(-Math.pow(Math.hypot(u, v) / 0.04, 2));       // crater
+      b += (nz(x / 20, y / 20, 4) - 0.5) * 8 * Math.max(0, 1 - r);
+      return b; } },
+};
+
+let place = 'plateau', sea = 20, snow = 999, spring = null;
+let base0 = new Float32Array(N * N);
+function loadPlace(name){
+  place = name; const pl = PLACES[name], nz = makeNoise(name.length * 977 + 13);
+  const data = new Float32Array(N * N * 4);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++){
+    const b = pl.gen(x + 0.5, y + 0.5, nz), i = (y * N + x);
+    data[i * 4] = b; base0[i] = b;
+  }
+  sea = pl.sea; snow = pl.snow; spring = pl.spring ? [pl.spring[0] * N, pl.spring[1] * N, pl.spring[2], pl.spring[3]] : null;
+  seaEl.value = sea; seaOut.textContent = sea * M_PER_UNIT + ' m';
+  stormsEl.checked = pl.storms; storms.length = 0;
+  for (const t of TA){ gl.bindTexture(gl.TEXTURE_2D, t); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, N, N, gl.RGBA, gl.FLOAT, data); }
+  const zero = new Float32Array(N * N * 4);
+  for (const t of [...TF, ...TV]){ gl.bindTexture(gl.TEXTURE_2D, t); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, N, N, gl.RGBA, gl.FLOAT, zero); }
+  years = 0; statsDue = 0;
+  document.querySelectorAll('#places button').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === name));
+  hintEl.textContent = name === 'plateau' ? '西の泉から水が湧いている。地形をドラッグすると雨が降る' : '地形をクリックしてドラッグすると、そこに雨が降る';
+  hintEl.style.opacity = 1;
+}
+
+// ---------------------------------------------------------------- storms
+const storms = [];
+function updateStorms(simSec){
+  if (stormsEl.checked && storms.length < 3 && Math.random() < simSec * 0.12){
+    storms.push({ x: Math.random() * N, y: Math.random() * N, r: 30 + Math.random() * 45, peak: 0.25 + Math.random() * 0.5,
+      vx: (Math.random() - 0.5) * 6, vy: (Math.random() - 0.5) * 6, age: 0, life: 25 + Math.random() * 40 });
+  }
+  for (const s of storms){ s.age += simSec; s.x += s.vx * simSec; s.y += s.vy * simSec; }
+  for (let i = storms.length - 1; i >= 0; i--) if (storms[i].age > storms[i].life) storms.splice(i, 1);
+}
+const stormBuf = new Float32Array(12);
+function stormUniform(){
+  stormBuf.fill(0);
+  storms.forEach((s, i) => { const k = Math.sin(Math.PI * s.age / s.life); stormBuf.set([s.x, s.y, s.r, s.peak * k], i * 4); });
+  return stormBuf;
+}
+
+// ---------------------------------------------------------------- one simulation step
+const K = { Kc: 1.2, Ks: 0.012, Kd: 0.03, Ke: 0.0007, Kt: 0.05 };
+function step(brush, mul, simOn){
+  const sw = () => { ia ^= 1; };
+  pass(P.water, { uA: TA[ia] }, [TA[ia ^ 1]], p => {
+    gl.uniform4fv(p.u('uBrush'), brush); gl.uniform1i(p.u('uTool'), tool);
+    gl.uniform4fv(p.u('uStorm'), stormUniform());
+    gl.uniform4fv(p.u('uSpring'), spring && simOn ? spring : [0, 0, 1, 0]);
+    gl.uniform1f(p.u('uDt'), SIM_DT); gl.uniform1f(p.u('uSea'), sea); gl.uniform1f(p.u('uSim'), simOn ? 1 : 0);
+  }); sw();
+  if (!simOn) return;
+  pass(P.flux, { uA: TA[ia], uF: TF[iF] }, [TF[iF ^ 1]], p => gl.uniform1f(p.u('uDt'), SIM_DT)); iF ^= 1;
+  pass(P.flow, { uA: TA[ia], uF: TF[iF] }, [TA[ia ^ 1], TV[iv ^ 1]], p => gl.uniform1f(p.u('uDt'), SIM_DT)); sw(); iv ^= 1;
+  pass(P.erode, { uA: TA[ia], uV: TV[iv] }, [TA[ia ^ 1]], p => {
+    gl.uniform1f(p.u('uKc'), K.Kc); gl.uniform1f(p.u('uKs'), K.Ks); gl.uniform1f(p.u('uKd'), K.Kd); gl.uniform1f(p.u('uKe'), K.Ke);
+    gl.uniform1f(p.u('uSea'), sea); gl.uniform1f(p.u('uMul'), mul); gl.uniform1f(p.u('uSnow'), snow);
+    gl.uniform1f(p.u('uGrow'), PLACES[place].grow);
+  }); sw();
+  pass(P.advect, { uA: TA[ia], uV: TV[iv] }, [TA[ia ^ 1]], p => gl.uniform1f(p.u('uDt'), SIM_DT)); sw();
+  pass(P.thermal, { uA: TA[ia] }, [TA[ia ^ 1]], p => gl.uniform1f(p.u('uKt'), K.Kt)); sw();
+}
+
+// ---------------------------------------------------------------- view
+let W = 0, H = 0, dpr = 1, scale = 1, offX = 0, offY = 0;
+function resize(){
+  dpr = Math.min(devicePixelRatio || 1, 2);
+  W = cv.width = Math.round(innerWidth * dpr); H = cv.height = Math.round(innerHeight * dpr);
+  const narrow = innerWidth <= 700;
+  const availW = narrow ? W : W - (innerWidth > 1000 ? 340 * dpr : 0);
+  const availH = narrow ? H * 0.56 : H;
+  scale = Math.min(availW / N, availH / N) * 0.97;
+  offX = (narrow ? (W - N * scale) / 2 : (W - availW) + (availW - N * scale) / 2);
+  offY = narrow ? H - N * scale - 8 * dpr - (H * 0.0) : (H - N * scale) / 2;
+}
+addEventListener('resize', resize);
+
+function render(t){
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H);
+  const p = P.render; gl.useProgram(p);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, TA[ia]); gl.uniform1i(p.u('uA'), 0);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, TV[iv]); gl.uniform1i(p.u('uV'), 1);
+  gl.uniform1i(p.u('uN'), N);
+  gl.uniform2f(p.u('uOff'), offX, offY); gl.uniform1f(p.u('uScale'), scale);
+  gl.uniform1f(p.u('uSea'), sea); gl.uniform1f(p.u('uSnow'), snow); gl.uniform1f(p.u('uExag'), 1.6);
+  gl.uniform4fv(p.u('uStorm'), stormUniform());
+  gl.uniform4fv(p.u('uCursor'), cursor.on ? [cursor.gx, cursor.gy, brushR(), 1] : [0, 0, 0, 0]);
+  gl.uniform1f(p.u('uTime'), t / 1000);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+
+// ---------------------------------------------------------------- stats (read back about once a second)
+const readBuf = new Float32Array(N * N * 4);
+let statsDue = 0;
+function stats(){
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fbo([TA[ia]]));
+  gl.readPixels(0, 0, N, N, gl.RGBA, gl.FLOAT, readBuf);
+  let carved = 0, deep = 0, wet = 0;
+  for (let i = 0; i < N * N; i++){
+    const b = readBuf[i * 4], cut = base0[i] - b;
+    if (cut > 0){ carved += cut; if (cut > deep) deep = cut; }
+    if (readBuf[i * 4 + 1] > 0.05 && b >= sea) wet++;
+  }
+  const tonnes = carved * CELL_M * CELL_M * M_PER_UNIT * 2.6;
+  document.getElementById('stTon').textContent = fmtTon(tonnes);
+  document.getElementById('stDeep').textContent = Math.round(deep * M_PER_UNIT).toLocaleString() + ' m';
+  document.getElementById('stWater').textContent = (wet * CELL_M * CELL_M / 1e6).toFixed(1) + ' km²';
+}
+function fmtTon(t){
+  if (t >= 1e12) return (t / 1e12).toFixed(2) + ' 兆t';
+  if (t >= 1e8) return (t / 1e8).toFixed(1) + ' 億t';
+  if (t >= 1e4) return (t / 1e4).toFixed(0) + ' 万t';
+  return Math.round(t) + ' t';
+}
+
+// ---------------------------------------------------------------- input
+let tool = 0, speed = 1;
+const cursor = { on: false, down: false, gx: 0, gy: 0, since: 0 };
+const brushR = () => tool === 0 ? 16 : 12;
+function toGrid(e){
+  const r = cv.getBoundingClientRect();
+  const fx = (e.clientX - r.left) * dpr, fy = H - (e.clientY - r.top) * dpr;
+  cursor.gx = (fx - offX) / scale; cursor.gy = (fy - offY) / scale;
+  cursor.on = cursor.gx >= 0 && cursor.gy >= 0 && cursor.gx <= N && cursor.gy <= N;
+}
+cv.addEventListener('pointerdown', e => { toGrid(e); if (!cursor.on) return; cv.setPointerCapture(e.pointerId); cursor.down = true; cursor.since = performance.now(); hintEl.style.opacity = 0; });
+cv.addEventListener('pointermove', e => toGrid(e));
+const up = () => { cursor.down = false; };
+cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+cv.addEventListener('pointerleave', e => { if (!cursor.down) cursor.on = false; });
+
+const seaEl = document.getElementById('sea'), seaOut = document.getElementById('seaOut'), stormsEl = document.getElementById('storms'), hintEl = document.getElementById('hint');
+seaEl.addEventListener('input', () => { sea = +seaEl.value; seaOut.textContent = sea * M_PER_UNIT + ' m'; });
+document.querySelectorAll('#places button').forEach(b => b.addEventListener('click', () => loadPlace(b.dataset.p)));
+document.querySelectorAll('#tools button').forEach(b => b.addEventListener('click', () => {
+  tool = +b.dataset.t; document.querySelectorAll('#tools button').forEach(x => x.setAttribute('aria-pressed', x === b));
+}));
+document.querySelectorAll('#speeds button').forEach(b => b.addEventListener('click', () => {
+  speed = +b.dataset.s; document.querySelectorAll('#speeds button').forEach(x => x.setAttribute('aria-pressed', x === b));
+}));
+document.getElementById('reset').addEventListener('click', () => loadPlace(place));
+addEventListener('keydown', e => { if (e.key === ' ' && e.target === document.body){ e.preventDefault(); document.querySelector(`#speeds button[data-s="${speed === 0 ? 1 : 0}"]`).click(); } });
+
+// ---------------------------------------------------------------- main loop
+let years = 0, acc = 0, last = performance.now(), rateT = 0, rateSteps = 0, rateSim = 0;
+const rateEl = document.getElementById('rate'), yearsEl = document.getElementById('years');
+resize(); loadPlace('plateau');
+
+function frame(now){
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  const target = STEPS_PER_SEC * Math.min(speed, 2);
+  const mul = Math.max(1, speed / 2);
+  acc += dt * target;
+  let n = Math.floor(acc); acc -= n;
+  if (n > 16){ n = 16; acc = 0; }
+  const simOn = speed > 0 && n > 0;
+  const calls = simOn ? n : 1;
+
+  // brush amount per call: rain grows heavier the longer you hold
+  let bw = 0;
+  if (cursor.down && cursor.on){
+    const held = (now - cursor.since) / 1000;
+    const rate = tool === 0 ? 2.5 * (0.5 + Math.min(2.5, held * 0.8)) : 9;
+    bw = rate * dt / calls;
+  }
+  const brush = [cursor.gx, cursor.gy, brushR(), bw];
+  for (let i = 0; i < calls; i++) step(brush, mul, simOn);
+
+  if (simOn){
+    const simSec = n * SIM_DT;
+    updateStorms(simSec);
+    years += n * YEARS_PER_STEP * mul;
+    rateSteps += n; rateSim += n * YEARS_PER_STEP * mul;
+  }
+  rateT += dt;
+  if (rateT >= 1){
+    const reached = rateSteps / rateT / STEPS_PER_SEC * Math.max(1, speed / 2);
+    const yps = rateSim / rateT;
+    rateEl.textContent = speed === 0 ? '停止中(道具は使える)' :
+      '1秒あたり ' + (yps >= 1e4 ? Math.round(yps / 1e4).toLocaleString() + '万年' : Math.round(yps) + '年') +
+      (reached < speed * 0.85 ? `(この端末では ${reached.toFixed(2)}× まで)` : '');
+    rateT = 0; rateSteps = 0; rateSim = 0;
+  }
+  yearsEl.textContent = (years / 1e6).toFixed(2);
+  statsDue -= dt; if (statsDue <= 0){ stats(); statsDue = 1; }
+  render(now);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
